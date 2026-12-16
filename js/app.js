@@ -423,7 +423,7 @@ function passo3(v, head) {
   v.innerHTML = `${head}
   ${wiz.unsaved ? `<div class="banner">Não consegui salvar a última medida (${esc(wiz.unsaved.erro)}). <button class="btn" data-act="retry">Tentar salvar de novo</button></div>` : ''}
   <div class="res"><div class="card live"><div class="row between"><span><i class="dot ${st.connected ? 'on' : ''}"></i> ${st.connected ? 'Dinamômetro conectado' : 'Dinamômetro desconectado'}</span>${st.connected ? '' : '<button class="btn" data-act="con">Conectar</button>'}</div>
-      <div class="atual"><span class="chip ac">${a.lado === 'D' ? 'Direito' : 'Esquerdo'} · medida ${a.ordem} de ${p.medidas_por_lado}</span>${wiz.rest ? `<span class="chip" id="rest">Descanso</span><button class="btn ghost" data-act="pulaRest">Pular descanso</button>` : `<span class="muted small">esforço de ${p.duracao_s} s${p.descanso_s ? ' · descanso de ' + p.descanso_s + ' s' : ''}</span>`}</div>
+      <div class="atual"><span class="chip ac">${a.lado === 'D' ? 'Direito' : 'Esquerdo'} · medida ${a.ordem} de ${p.medidas_por_lado}</span>${wiz.rest ? `<span class="chip" id="rest">${tDesc(wiz.rest - performance.now())}</span><button class="btn ghost" data-act="pulaRest">Pular descanso</button>` : `<span class="muted small">esforço de ${p.duracao_s} s${p.descanso_s ? ' · descanso de ' + p.descanso_s + ' s' : ''}</span>`}</div>
       ${cd ? `<div class="count" role="status" aria-live="assertive">${cd}</div>` : `<div class="big"><span id="liveF">${fmt(st.force)}</span><small>kgf</small></div>`}
       <canvas class="lv" id="liveCv"></canvas>
       <div id="recInfo" class="muted small" role="status">${cd ? 'Prepare-se. A medida começa depois do sinal.' : rec ? 'Aguardando esforço…' : 'Pronto. Toque em Iniciar, espere o sinal e faça força.'}</div><div class="recbar"><i id="recBar"></i></div>
@@ -494,9 +494,10 @@ function iniciaDescanso() {
     const falta = Math.ceil((w.rest - performance.now()) / 1000);
     if (wiz !== w || !w.rest || !document.body.classList.contains('foco')) return clearInterval(w.restT);
     if (falta <= 0) { w.rest = 0; clearInterval(w.restT); beep(880, .25); return renderWiz(); }
-    const el = $('#rest'); if (el) el.textContent = `Descanso ${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, '0')}`;
+    const el = $('#rest'); if (el) el.textContent = tDesc(w.rest - performance.now());
   }, 250);
 }
+const tDesc = ms => { const f = Math.max(0, Math.ceil(ms / 1000)); return `Descanso ${Math.floor(f / 60)}:${String(f % 60).padStart(2, '0')}`; };
 const paraDescanso = () => { if (wiz) { wiz.rest = 0; clearInterval(wiz.restT); } };
 
 async function salvaMedida(vals, manual, curva) {
