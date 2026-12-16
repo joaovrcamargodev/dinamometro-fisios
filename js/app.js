@@ -9,6 +9,15 @@ const fmt = (v, d = 1) => v == null || isNaN(v) ? '—' : Number(v).toFixed(d).r
 const dt = s => new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const ONSET = 1.5;   // kgf: acima disso considera que o esforço começou
 const espera = ms => new Promise(r => setTimeout(r, ms));
+let wl = null;
+// Mantém a tela acesa durante a medição; sem suporte, segue normal
+async function mantemTela(on) {
+  try {
+    if (on && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); }
+    else if (!on && wl) { await wl.release(); wl = null; }
+  } catch (e) { /* sem suporte ou negado */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.body.classList.contains('foco')) mantemTela(true); });
 let ac = null;
 // Bipe curto pelo Web Audio. O contexto nasce no toque em Iniciar (iOS e Chrome exigem gesto)
 function beep(freq, dur = .14) {
@@ -35,6 +44,7 @@ const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 
 function toast(msg, erro) {
   const t = document.createElement('div'); t.className = 'toast' + (erro ? ' err' : ''); t.textContent = msg;
+  while ($('#toasts').children.length >= 2) $('#toasts').firstChild.remove();
   $('#toasts').appendChild(t); setTimeout(() => t.remove(), erro ? 6000 : 3200);
 }
 
@@ -111,6 +121,7 @@ const ROTAS = [
 async function rota() {
   const h = location.hash || '#/';
   const v = $('#view'); if (!v) return;
+  if (h !== '#/medir') { document.body.classList.remove('foco'); mantemTela(false); }
   for (const [re, fn] of ROTAS) {
     const m = h.match(re); if (!m) continue;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === (h.startsWith('#/sessao') ? '#/historico' : h)));
@@ -359,6 +370,7 @@ async function medir(v) {
 async function renderWiz() {
   const v = $('#view'); if (!v || location.hash !== '#/medir') return;
   const s = wiz.step;
+  document.body.classList.toggle('foco', s === 3); mantemTela(s === 3);
   const passos = ['Paciente', 'Protocolo', 'Medição', 'Resultado'];
   const head = `${aviso()}${topo('Nova dinamometria', wiz.patient ? esc(wiz.patient.nome) + (wiz.protocol ? ' · ' + esc(wiz.protocol.nome) : '') : '', s < 4 ? '<button class="btn ghost" data-act="cancela">Cancelar</button>' : '')}
     <div class="steps">${passos.map((t, i) => `<span class="${i + 1 === s ? 'on' : i + 1 < s ? 'done' : ''}">${i + 1}. ${t}</span>`).join('')}</div>`;
@@ -411,11 +423,11 @@ function passo3(v, head) {
   v.innerHTML = `${head}
   ${wiz.unsaved ? `<div class="banner">Não consegui salvar a última medida (${esc(wiz.unsaved.erro)}). <button class="btn" data-act="retry">Tentar salvar de novo</button></div>` : ''}
   <div class="res"><div class="card live"><div class="row between"><span><i class="dot ${st.connected ? 'on' : ''}"></i> ${st.connected ? 'Dinamômetro conectado' : 'Dinamômetro desconectado'}</span>${st.connected ? '' : '<button class="btn" data-act="con">Conectar</button>'}</div>
-      <div class="muted small" style="margin-top:6px">Medida atual: <b>${a.lado}${a.ordem}</b> · esforço de ${p.duracao_s} s · descanso de ${p.descanso_s} s</div>
+      <div class="atual"><span class="chip ac">${a.lado === 'D' ? 'Direito' : 'Esquerdo'} · medida ${a.ordem} de ${p.medidas_por_lado}</span><span class="muted small">esforço de ${p.duracao_s} s · descanso de ${p.descanso_s} s</span></div>
       ${cd ? `<div class="count" role="status" aria-live="assertive">${cd}</div>` : `<div class="big"><span id="liveF">${fmt(st.force)}</span><small>kgf</small></div>`}
       <canvas class="lv" id="liveCv"></canvas>
       <div id="recInfo" class="muted small" role="status">${cd ? 'Prepare-se. A medida começa depois do sinal.' : rec ? 'Aguardando esforço…' : 'Pronto. Toque em Iniciar, espere o sinal e faça força.'}</div><div class="recbar"><i id="recBar"></i></div>
-      <div class="row" style="justify-content:center;margin-top:14px">
+      <div class="row ctl">
         ${rec ? '<button class="btn danger big" data-act="parar">Parar</button>' : cd ? '<button class="btn danger big" data-act="cancelcd">Cancelar</button>' : `<button class="btn primary big" data-act="iniciar" ${st.connected ? '' : 'disabled'}>Iniciar</button><button class="btn" data-act="manual">Digitar valor</button>`}</div></div>
     <div class="card"><h2 style="margin-bottom:12px">${esc(p.nome)}</h2><div class="slots">${col('D')}${col('E')}</div>
       <div class="row end" style="margin-top:14px"><button class="btn primary" data-act="fim" ${cheio('D') && cheio('E') && !rec && !cd ? '' : 'disabled'}>Finalizar e ver resultado</button></div>
