@@ -1,6 +1,6 @@
 // Silhueta própria (frente e costas) com a região avaliada colorida por lado.
 // Coordenadas das regiões são do membro que aparece à esquerda; o outro é espelhado.
-const COR = { verde: '#22c55e', amarelo: '#facc15', vermelho: '#ef4444' };
+const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
 const P = {
   head: '<ellipse cx="100" cy="30" rx="16" ry="20"/><path d="M91 48h18v16H91z"/>',
@@ -27,7 +27,7 @@ function leg(view, regiao, cls, lado, mirror) {
   const g = [`<path class="bd" d="${P.leg}"/><path class="bd" d="${P.foot}"/>`];
   if (r) {
     const c = cls && COR[cls];
-    g.push(`<path d="${r[0]}" fill="${c || 'var(--bodyhi)'}" ${c ? 'stroke="#0008" stroke-width="1"' : ''} opacity="${c ? 0.95 : 0.55}"/>`);
+    g.push(`<path d="${r[0]}" fill="${c || 'var(--bodyhi)'}" ${c ? 'stroke="#0b1f4f80" stroke-width="1"' : ''} opacity="${c ? 0.95 : 0.55}"/>`);
   }
   const y = r ? r[1] : 262;
   const badge = `<g transform="translate(${mirror ? 158 : 42} ${y})"><circle r="11" class="badge"/><text y="4" text-anchor="middle">${lado}</text></g>`;

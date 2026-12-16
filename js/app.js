@@ -8,6 +8,17 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fmt = (v, d = 1) => v == null || isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', ',');
 const dt = s => new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const ONSET = 1.5;   // kgf: acima disso considera que o esforço começou
+const espera = ms => new Promise(r => setTimeout(r, ms));
+let ac = null;
+// Bipe curto pelo Web Audio. O contexto nasce no toque em Iniciar (iOS e Chrome exigem gesto)
+function beep(freq, dur = .14) {
+  try {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.start(t); o.stop(t + dur + .02);
+  } catch (e) { /* sem áudio: fica só a contagem na tela */ }
+}
 
 const IC = {
   home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
@@ -53,15 +64,17 @@ async function boot() {
 }
 
 function telaLogin() {
-  $('#root').innerHTML = `<div class="login"><div class="card">
-    <div class="row" style="margin-bottom:18px"><div class="logo">${ico('bolt')}</div><div><h2>Dinamômetro FisiOS</h2><div class="muted small">Dinamometria com histórico e relatórios</div></div></div>
-    <form id="fl" novalidate>
+  $('#root').innerHTML = `<div class="login">
+    <aside class="lg-hero"><div class="wm">FisiOS</div>
+      <div><h1>Dinamometria sem <mark>planilha</mark>.</h1><p>Cadastre o paciente, meça os dois lados e o relatório em PDF sai pronto. Cada medida fica salva no sistema, não no aparelho.</p></div></aside>
+    <section class="lg-form"><form id="fl" novalidate>
+      <h2>Entrar</h2><div class="muted">Dinamômetro FisiOS</div>
       <div class="field"><label for="em">E-mail</label><input id="em" name="email" type="email" autocomplete="email" required></div>
       <div class="field"><label for="pw">Senha</label><input id="pw" name="password" type="password" autocomplete="current-password" minlength="6" required></div>
       <div class="err" id="le" role="alert"></div>
-      <div class="row"><button class="btn primary" style="flex:1" id="bIn">Entrar</button><button type="button" class="btn ghost" style="flex:1" id="bUp">Criar conta</button></div>
-    </form></div></div>`;
-  const msg = (t, ok) => { const e = $('#le'); e.textContent = t; e.style.color = ok ? '#86efac' : ''; };
+      <div class="row"><button class="btn primary" style="flex:1" id="bIn">Entrar</button><button type="button" class="btn" style="flex:1" id="bUp">Criar conta</button></div>
+    </form></section></div>`;
+  const msg = (t, ok) => { const e = $('#le'); e.textContent = t; e.style.color = ok ? '#1b6a3d' : ''; };
   const dados = () => { const f = new FormData($('#fl')); return [String(f.get('email')).trim(), String(f.get('password'))]; };
   const faz = async fn => {
     const [e, p] = dados();
@@ -81,7 +94,7 @@ const NAV = [['#/', 'home', 'Início'], ['#/pacientes', 'users', 'Pacientes'], [
 function telaApp() {
   $('#root').innerHTML = `<div class="shell">
     <nav class="nav" aria-label="Principal">
-      <div class="brand"><div class="logo">${ico('bolt')}</div><span>Dinamômetro<br>FisiOS</span></div>
+      <div class="brand"><b>FisiOS</b><small>Dinamômetro</small></div>
       ${NAV.map(([h, i, t]) => `<a href="${h}" data-nav="${h}">${ico(i)}<span>${t}</span></a>`).join('')}
       <a href="#/dinamometro" data-nav="#/dinamometro" class="foot">${ico('dev')}<span>Aparelho <i class="dot" id="devDot"></i></span></a>
     </nav>
@@ -121,9 +134,9 @@ const linhaSessao = s => `<a class="item" href="#/sessao/${s.id}"><div><div clas
 
 async function inicio(v) {
   const [ps, ss] = await Promise.all([db.patients.list(), db.sessions.list()]);
-  const nome = (user.email || '').split('@')[0];
+  const h = new Date().getHours(), sauda = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   v.innerHTML = `${aviso()}
-  <div class="card hero"><h1>Olá${LOCAL ? '' : ', ' + esc(nome)}</h1><p>Escolha um paciente, selecione o protocolo e meça. O resultado é salvo na hora, com o relatório pronto para PDF.</p>
+  <div class="card hero"><h1>${sauda}</h1><p>Escolha o paciente e o protocolo, meça os dois lados e o relatório em PDF fica pronto no fim.</p>
     <a class="btn primary big" href="#/medir">${ico('bolt')} Iniciar dinamometria</a></div>
   <div class="grid g3" style="margin-top:14px">
     <a class="short" href="#/historico">${ico('clock')}<b>Histórico</b><span>${ss.length} dinamometria${ss.length === 1 ? '' : 's'} registrada${ss.length === 1 ? '' : 's'}</span></a>
@@ -190,7 +203,7 @@ function dialogProtocolo(p, depois) {
     <div class="field"><label for="n">Nome</label><input id="n" name="nome" required value="${esc(p?.nome || '')}"></div>
     <div class="field"><label for="r">Região avaliada (define a imagem do relatório)</label><select id="r" name="regiao">${Object.entries(REGIOES).map(([k, t]) => `<option value="${k}" ${p?.regiao === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="field"><label for="d">Descrição / posicionamento</label><textarea id="d" name="descricao">${esc(p?.descricao || '')}</textarea></div>
-    <div class="f2"><div class="field"><label for="m">Medidas por lado (1 a 10)</label><input id="m" name="medidas" type="number" inputmode="numeric" min="1" max="10" value="${p?.medidas_por_lado ?? 3}"></div>
+    <div class="f2"><div class="field"><label for="m">Medidas por lado (1 a 10)</label><input id="m" name="medidas" type="number" inputmode="numeric" min="1" max="10" value="${p?.medidas_por_lado ?? 2}"></div>
     <div class="field"><label for="s">Esforço (segundos)</label><input id="s" name="dur" type="number" inputmode="numeric" min="1" max="60" value="${p?.duracao_s ?? 5}"></div></div>
     <div class="field"><label for="ds">Descanso entre medidas (segundos)</label><input id="ds" name="desc" type="number" inputmode="numeric" min="0" max="600" value="${p?.descanso_s ?? 30}"></div>`,
   async d => {
@@ -252,7 +265,7 @@ function resultadoHTML(s) {
   <div class="card"><div class="row between"><div><h2>${esc(s.patients?.nome || 'Paciente')}</h2>
     <div class="muted small">${s.idade != null ? s.idade + ' anos · ' : ''}${peso ? fmt(peso) + ' kg · ' : ''}${dt(s.realizado_em)}</div>
     <div style="margin-top:6px"><span class="chip ac">${esc(s.protocolo_nome)}</span> <span class="chip">${s.medidas_por_lado} medidas por lado</span></div></div>
-    ${em ? '<span class="chip ac">Em andamento</span>' : '<span class="chip verde">✓ Salvo no sistema</span>'}</div></div>
+    ${em ? '<span class="chip ac">Em andamento</span>' : '<span class="chip verde">Salvo no sistema</span>'}</div></div>
   <div class="kpis" style="margin:14px 0"><div class="kpi ${sum.classe_fraco || ''}"><b>${sum.assimetria == null ? '—' : fmt(sum.assimetria) + '%'}</b><span>Assimetria (melhor de cada lado)</span></div>
     <div class="kpi"><b>${fracoTxt.startsWith('Lado') ? sum.fraco : '—'}</b><span>${fracoTxt}</span></div>
     <div class="kpi"><b>${fmt(sum.D?.melhor)}</b><span>Direito, melhor (kgf)</span></div><div class="kpi"><b>${fmt(sum.E?.melhor)}</b><span>Esquerdo, melhor (kgf)</span></div></div>
@@ -327,10 +340,9 @@ function desenhaLive() {
   const t0 = pts[0][0], tm = Math.max(pts[pts.length - 1][0] - t0, rec ? (wiz.protocol.duracao_s + 2) : 6);
   let fm = 5; for (const p of pts) if (p[1] > fm) fm = p[1]; fm *= 1.15;
   const X = t => 6 + (t - t0) / tm * (W - 12), Y = f => H - 8 - Math.max(0, f) / fm * (H - 16);
-  x.strokeStyle = 'rgba(255,255,255,.07)'; x.lineWidth = 1;
+  x.strokeStyle = 'rgba(26,34,54,.1)'; x.lineWidth = 1;
   for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(0, H * i / 4); x.lineTo(W, H * i / 4); x.stroke(); }
-  const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#22d3ee'); g.addColorStop(1, '#6366f1');
-  x.strokeStyle = g; x.lineWidth = 2.5; x.lineJoin = 'round'; x.beginPath();
+  x.strokeStyle = '#004bd8'; x.lineWidth = 2.5; x.lineJoin = 'round'; x.beginPath();
   pts.forEach((p, i) => i ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1]))); x.stroke();
 }
 
@@ -392,21 +404,21 @@ async function criaSessao(p) {
 }
 
 function passo3(v, head) {
-  const st = ble.state, { slots, active, protocol: p } = wiz, rec = !!wiz.rec;
+  const st = ble.state, { slots, active, protocol: p } = wiz, rec = !!wiz.rec, cd = wiz.cd || 0;
   const cheio = lado => slots.some(s => s.lado === lado && s.m);
-  const col = lado => `<div><h3>${lado === 'D' ? 'Direito (D)' : 'Esquerdo (E)'}</h3>${slots.map((s, i) => s.lado !== lado ? '' : `<button class="slot ${s.m ? 'full' : ''} ${i === active ? 'act' : ''}" data-act="slot" data-i="${i}" ${rec ? 'disabled' : ''}><span>${lado}${s.ordem}</span><b>${s.m ? fmt(s.m.pico_kgf) + ' kgf' : (i === active ? 'medir agora' : '—')}</b></button>`).join('')}</div>`;
+  const col = lado => `<div><h3>${lado === 'D' ? 'Direito (D)' : 'Esquerdo (E)'}</h3>${slots.map((s, i) => s.lado !== lado ? '' : `<button class="slot ${s.m ? 'full' : ''} ${i === active ? 'act' : ''}" data-act="slot" data-i="${i}" ${rec || cd ? 'disabled' : ''}><span>${lado}${s.ordem}</span><b>${s.m ? fmt(s.m.pico_kgf) + ' kgf' : (i === active ? 'medir agora' : '—')}</b></button>`).join('')}</div>`;
   const a = slots[active];
   v.innerHTML = `${head}
   ${wiz.unsaved ? `<div class="banner">Não consegui salvar a última medida (${esc(wiz.unsaved.erro)}). <button class="btn" data-act="retry">Tentar salvar de novo</button></div>` : ''}
   <div class="res"><div class="card live"><div class="row between"><span><i class="dot ${st.connected ? 'on' : ''}"></i> ${st.connected ? 'Dinamômetro conectado' : 'Dinamômetro desconectado'}</span>${st.connected ? '' : '<button class="btn" data-act="con">Conectar</button>'}</div>
       <div class="muted small" style="margin-top:6px">Medida atual: <b>${a.lado}${a.ordem}</b> · esforço de ${p.duracao_s} s · descanso de ${p.descanso_s} s</div>
-      <div class="big"><span id="liveF">${fmt(st.force)}</span><small>kgf</small></div>
+      ${cd ? `<div class="count" role="status" aria-live="assertive">${cd}</div>` : `<div class="big"><span id="liveF">${fmt(st.force)}</span><small>kgf</small></div>`}
       <canvas class="lv" id="liveCv"></canvas>
-      <div id="recInfo" class="muted small" role="status">${rec ? 'Aguardando esforço…' : 'Pronto. Toque em Iniciar e faça força.'}</div><div class="recbar"><i id="recBar"></i></div>
+      <div id="recInfo" class="muted small" role="status">${cd ? 'Prepare-se. A medida começa depois do sinal.' : rec ? 'Aguardando esforço…' : 'Pronto. Toque em Iniciar, espere o sinal e faça força.'}</div><div class="recbar"><i id="recBar"></i></div>
       <div class="row" style="justify-content:center;margin-top:14px">
-        ${rec ? '<button class="btn danger big" data-act="parar">Parar</button>' : `<button class="btn primary big" data-act="iniciar" ${st.connected ? '' : 'disabled'}>Iniciar</button><button class="btn" data-act="manual">Digitar valor</button>`}</div></div>
+        ${rec ? '<button class="btn danger big" data-act="parar">Parar</button>' : cd ? '<button class="btn danger big" data-act="cancelcd">Cancelar</button>' : `<button class="btn primary big" data-act="iniciar" ${st.connected ? '' : 'disabled'}>Iniciar</button><button class="btn" data-act="manual">Digitar valor</button>`}</div></div>
     <div class="card"><h2 style="margin-bottom:12px">${esc(p.nome)}</h2><div class="slots">${col('D')}${col('E')}</div>
-      <div class="row end" style="margin-top:14px"><button class="btn primary" data-act="fim" ${cheio('D') && cheio('E') && !rec ? '' : 'disabled'}>Finalizar e ver resultado</button></div>
+      <div class="row end" style="margin-top:14px"><button class="btn primary" data-act="fim" ${cheio('D') && cheio('E') && !rec && !cd ? '' : 'disabled'}>Finalizar e ver resultado</button></div>
       <p class="muted small" style="margin:8px 0 0">Cada medida é salva no sistema assim que termina. Toque numa medida para refazer. É preciso ao menos uma medida de cada lado para finalizar.</p></div></div>`;
   desenhaLive();
   acoes(v, {
@@ -414,6 +426,7 @@ function passo3(v, head) {
     con: async () => { try { await ble.connect(); } catch (e) { toast(e.message, true); } },
     slot: b => { wiz.active = +b.dataset.i; renderWiz(); },
     iniciar: iniciaGravacao,
+    cancelcd: () => { wiz.cd = 0; renderWiz(); },
     parar: () => fimGravacao(!wiz.rec.onset),
     manual: () => formDialog(`Digitar valor (${a.lado}${a.ordem})`, `<div class="field"><label for="mv">Força máxima (kgf)</label><input id="mv" name="v" type="number" inputmode="decimal" step="0.1" min="0.1"></div><p class="muted small">Use quando o dinamômetro não estiver conectado. Fica marcado como valor digitado.</p>`,
       async d => { const x = parseFloat(String(d.v).replace(',', '.')); if (!(x > 0)) throw new Error('Informe um valor maior que zero.'); await salvaMedida({ pico_kgf: x }, true, null); }),
@@ -423,10 +436,18 @@ function passo3(v, head) {
 }
 
 async function iniciaGravacao() {
+  const w = wiz; if (w.cd) return;
+  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); } catch (e) { /* sem áudio */ }
+  for (let n = 3; n > 0; n--) {
+    w.cd = n; renderWiz(); beep(660); await espera(1000);
+    if (wiz !== w || !w.cd) return;   // cancelou durante a contagem
+  }
+  w.cd = 0; beep(1100, .4);
   try {
     const ctl = await ble.capture();
-    wiz.rec = { ctl, t0: performance.now(), onset: null }; renderWiz();
+    w.rec = { ctl, t0: performance.now(), onset: null };
   } catch (e) { toast(e.message, true); }
+  renderWiz();
 }
 
 function recTick(now, f) {
@@ -445,6 +466,7 @@ async function fimGravacao(cancel) {
   const r = wiz.rec; if (!r || r.ending) return; r.ending = true;
   let data = []; try { data = await r.ctl.stop(); } catch (e) { data = r.ctl.data; }
   wiz.rec = null;
+  if (!cancel) beep(880, .25);
   const a = cancel ? null : analyze(data);
   if (!a || a.pico < ONSET) { toast(cancel ? 'Nenhuma força detectada. Medida cancelada.' : 'Força muito baixa. Tente de novo.', true); return renderWiz(); }
   await salvaMedida({ pico_kgf: +a.pico.toFixed(3), tempo_pico_s: +a.tempo_pico_s.toFixed(3), rfd_kgf_s: +a.rfd_kgf_s.toFixed(2), impulso_kgf_s: +a.impulso_kgf_s.toFixed(3), duracao_s: +a.duracao_s.toFixed(3) }, false, curve(data));

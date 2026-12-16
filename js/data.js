@@ -22,7 +22,7 @@ const PADRAO = [
   ['Panturrilha (flexão plantar)', 'panturrilha', 'Isométrico. Tornozelo em posição neutra, célula de carga sob o antepé. Esforço máximo por alguns segundos.'],
   ['Adutores de quadril', 'adutores', 'Isométrico. Célula de carga na face medial do joelho ou tornozelo, quadril em posição padronizada. Esforço máximo por alguns segundos.'],
   ['Abdutores de quadril', 'abdutores', 'Isométrico. Célula de carga na face lateral do joelho ou tornozelo, quadril em posição padronizada. Esforço máximo por alguns segundos.'],
-].map(([nome, regiao, descricao], i) => ({ id: 'padrao-' + i, user_id: null, nome, regiao, descricao, medidas_por_lado: 3, duracao_s: 5, descanso_s: 30, created_at: '2026-01-01' }));
+].map(([nome, regiao, descricao], i) => ({ id: 'padrao-' + i, user_id: null, nome, regiao, descricao, medidas_por_lado: 2, duracao_s: 5, descanso_s: 30, created_at: '2026-01-01' }));
 
 function criaSupabase() {
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
