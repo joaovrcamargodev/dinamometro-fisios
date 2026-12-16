@@ -304,9 +304,6 @@ async function aparelho(v) {
       <input id="kg" type="number" inputmode="decimal" step="0.01" placeholder="Massa (kg)" style="width:150px"><button class="btn" data-act="cal" ${st.connected ? '' : 'disabled'}>Calibrar</button></div>
     <div class="field" style="margin-top:12px;max-width:260px"><label for="ft">Filtro</label><select id="ft" ${st.connected ? '' : 'disabled'}>${[[1, 'Sem'], [3, 'Leve (3)'], [5, 'Médio (5)'], [10, 'Forte (10)'], [20, 'Muito forte (20)']].map(([n, t]) => `<option value="${n}" ${st.filt === n ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div id="dmsg" class="muted small" role="status"></div></div>
-  <div class="card" style="margin-top:14px"><h3>Modo do aparelho</h3>
-    <p class="muted small">Este app usa o Bluetooth. Para usar a tela própria do aparelho (Wi-Fi, sem salvar no banco), troque o modo; para voltar, segure o botão BOOT por 3 segundos e solte.</p>
-    <button class="btn ghost" data-act="wifi" ${st.connected ? '' : 'disabled'}>Mudar aparelho para Wi-Fi</button></div>
   ${!ble.supported() ? '<div class="banner" style="margin-top:14px">Este navegador não tem Bluetooth Web. Use o Chrome no Android, Mac ou Windows. No iPhone e no iPad você ainda pode digitar os valores manualmente na medição.</div>' : ''}`;
   const dm = t => { $('#dmsg').textContent = t; };
   $('#ft').onchange = e => ble.setFilter(e.target.value).catch(() => dm('Falha na conexão.'));
@@ -314,7 +311,6 @@ async function aparelho(v) {
     con: async () => { try { await ble.connect(); } catch (e) { toast(e.message, true); } },
     tare: async () => { dm('Tarando...'); try { dm(await ble.tare()); } catch (e) { dm('Falha na conexão. Tente de novo.'); } },
     cal: async () => { const kg = parseFloat(String($('#kg').value).replace(',', '.')); if (!(kg > 0)) return dm('Digite a massa em kg.'); dm('Calibrando...'); try { dm(await ble.calibrate(kg)); } catch (e) { dm('Falha na conexão. Tente de novo.'); } },
-    wifi: async () => { if (!confirm('Trocar o aparelho para Wi-Fi? Ele reinicia e o Bluetooth some até você voltar com o botão BOOT.')) return; try { await ble.toWifi(); dm('Reiniciando em Wi-Fi. Conecte na rede "Dinamometro" e abra http://192.168.4.1'); } catch (e) { dm('Falha na conexão.'); } },
   });
   desenhaLive();
 }

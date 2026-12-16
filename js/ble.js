@@ -83,4 +83,3 @@ async function pede(cmd) {
 export const tare = () => pede('tare');
 export const calibrate = kg => pede('cal ' + kg);
 export const setFilter = n => envia('filt ' + n);
-export async function toWifi() { saindo = true; await envia('modo wifi'); }
