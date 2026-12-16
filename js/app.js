@@ -516,7 +516,7 @@ function passo3(v, head) {
     cancelcd: () => { wiz.cd = 0; renderWiz(); },
     parar: () => fimGravacao(!wiz.rec.onset),
     manual: async () => { if (a.m && !await confirma(`Substituir ${a.lado}${a.ordem}?`, `A medida atual (${fmt(a.m.pico_kgf)} kgf) será substituída pelo valor digitado.`, 'Substituir')) return; formDialog(`Digitar valor (${a.lado}${a.ordem})`, `<div class="field"><label for="mv">Força máxima (kgf)</label><input id="mv" name="v" type="number" inputmode="decimal" step="0.1" min="0.1"></div><p class="muted small">Use quando o dinamômetro não estiver conectado. Fica marcado como valor digitado.</p>`,
-      async d => { const x = parseFloat(String(d.v).replace(',', '.')); if (!(x > 0)) throw new Error('Informe um valor maior que zero.'); await salvaMedida({ pico_kgf: x }, true, null); }); },
+      async d => { const x = parseFloat(String(d.v).replace(',', '.')); if (!(x > 0)) throw new Error('Informe um valor maior que zero.'); if (x > 300) throw new Error('Valor acima de 300 kgf. Confira a digitação.'); await salvaMedida({ pico_kgf: x }, true, null); }); },
     retry: async () => { const u = wiz.unsaved; wiz.unsaved = null; wiz.active = u.i; await salvaMedida(u.vals, u.manual, u.curva); },
     fim: finaliza,
   });
