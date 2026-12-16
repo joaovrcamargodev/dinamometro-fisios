@@ -1,0 +1,487 @@
+import { db, auth, LOCAL } from './data.js';
+import * as ble from './ble.js';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G } from './analysis.js';
+import { bodySVG, legendHTML, curvesSVG } from './body.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (v, d = 1) => v == null || isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', ',');
+const dt = s => new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const ONSET = 1.5;   // kgf: acima disso considera que o esforço começou
+
+const IC = {
+  home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-4 3.4-6 6.5-6s5.7 2 6.5 6M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .7 3.2 2.6 3.5 5.5"/>',
+  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  dev: '<rect x="3" y="8" width="18" height="8" rx="3"/><path d="M7 12h2M12 12h5"/>',
+  out: '<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  print: '<path d="M7 9V3h10v6M7 17H4v-6h16v6h-3M7 14h10v7H7z"/>',
+};
+const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+
+function toast(msg, erro) {
+  const t = document.createElement('div'); t.className = 'toast' + (erro ? ' err' : ''); t.textContent = msg;
+  $('#toasts').appendChild(t); setTimeout(() => t.remove(), erro ? 6000 : 3200);
+}
+
+function formDialog(title, body, onOk, okLabel = 'Salvar') {
+  const d = document.createElement('dialog');
+  d.innerHTML = `<form class="dlg" novalidate><h3>${title}</h3>${body}<div class="err" role="alert"></div><div class="row end"><button type="button" class="btn ghost" data-x>Cancelar</button><button class="btn primary">${okLabel}</button></div></form>`;
+  document.body.appendChild(d);
+  const f = d.querySelector('form');
+  d.querySelector('[data-x]').onclick = () => d.close();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const btn = f.querySelector('.primary'); btn.disabled = true;
+    try { await onOk(Object.fromEntries(new FormData(f))); d.close(); }
+    catch (err) { f.querySelector('.err').textContent = err.message; btn.disabled = false; }
+  };
+  d.addEventListener('close', () => d.remove());
+  d.showModal();
+  d.querySelector('input,select,textarea')?.focus();
+}
+
+/* ---------- autenticação ---------- */
+let user = null;
+async function boot() {
+  user = await auth.user();
+  if (!user) return telaLogin();
+  telaApp();
+}
+
+function telaLogin() {
+  $('#root').innerHTML = `<div class="login"><div class="card">
+    <div class="row" style="margin-bottom:18px"><div class="logo">${ico('bolt')}</div><div><h2>Dinamômetro FisiOS</h2><div class="muted small">Dinamometria com histórico e relatórios</div></div></div>
+    <form id="fl" novalidate>
+      <div class="field"><label for="em">E-mail</label><input id="em" name="email" type="email" autocomplete="email" required></div>
+      <div class="field"><label for="pw">Senha</label><input id="pw" name="password" type="password" autocomplete="current-password" minlength="6" required></div>
+      <div class="err" id="le" role="alert"></div>
+      <div class="row"><button class="btn primary" style="flex:1" id="bIn">Entrar</button><button type="button" class="btn ghost" style="flex:1" id="bUp">Criar conta</button></div>
+    </form></div></div>`;
+  const msg = (t, ok) => { const e = $('#le'); e.textContent = t; e.style.color = ok ? '#86efac' : ''; };
+  const dados = () => { const f = new FormData($('#fl')); return [String(f.get('email')).trim(), String(f.get('password'))]; };
+  const faz = async fn => {
+    const [e, p] = dados();
+    if (!e || !p) return msg('Preencha e-mail e senha.');
+    try { await fn(e, p); } catch (err) { msg(err.message); }
+  };
+  $('#fl').onsubmit = ev => { ev.preventDefault(); faz(async (e, p) => { await auth.signIn(e, p); boot(); }); };
+  $('#bUp').onclick = () => faz(async (e, p) => {
+    const r = await auth.signUp(e, p);
+    if (r.precisaConfirmar) msg('Conta criada. Enviamos um e-mail de confirmação: confirme e depois use Entrar.', true); else boot();
+  });
+}
+
+/* ---------- estrutura do app ---------- */
+const NAV = [['#/', 'home', 'Início'], ['#/pacientes', 'users', 'Pacientes'], ['#/medir', 'bolt', 'Medir'], ['#/historico', 'clock', 'Histórico'], ['#/protocolos', 'list', 'Protocolos']];
+
+function telaApp() {
+  $('#root').innerHTML = `<div class="shell">
+    <nav class="nav" aria-label="Principal">
+      <div class="brand"><div class="logo">${ico('bolt')}</div><span>Dinamômetro<br>FisiOS</span></div>
+      ${NAV.map(([h, i, t]) => `<a href="${h}" data-nav="${h}">${ico(i)}<span>${t}</span></a>`).join('')}
+      <a href="#/dinamometro" data-nav="#/dinamometro" class="foot">${ico('dev')}<span>Aparelho <i class="dot" id="devDot"></i></span></a>
+    </nav>
+    <main id="view"></main></div>`;
+  ble.onChange(onBle);
+  window.addEventListener('hashchange', rota);
+  rota();
+}
+
+const ROTAS = [
+  [/^#\/?$/, inicio], [/^#\/pacientes$/, pacientes], [/^#\/medir$/, medir], [/^#\/historico$/, historico],
+  [/^#\/protocolos$/, protocolos], [/^#\/sessao\/([\w-]+)$/, sessao], [/^#\/dinamometro$/, aparelho],
+];
+async function rota() {
+  const h = location.hash || '#/';
+  const v = $('#view'); if (!v) return;
+  for (const [re, fn] of ROTAS) {
+    const m = h.match(re); if (!m) continue;
+    document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === (h.startsWith('#/sessao') ? '#/historico' : h)));
+    v.onclick = null; v.oninput = null;
+    try { await fn(v, ...m.slice(1)); } catch (e) { v.innerHTML = `<div class="card"><h2>Algo deu errado</h2><p class="muted">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Recarregar</button></div>`; }
+    window.scrollTo(0, 0); return;
+  }
+  location.hash = '#/';
+}
+const acoes = (v, mapa) => { v.onclick = e => { const b = e.target.closest('[data-act]'); if (b && mapa[b.dataset.act]) { e.stopPropagation(); mapa[b.dataset.act](b, e); } }; };
+const topo = (titulo, sub, acts = '') => `<div class="top"><div><h1>${titulo}</h1>${sub ? `<div class="muted">${sub}</div>` : ''}</div><div class="acts">${acts}</div></div>`;
+const aviso = () => LOCAL ? `<div class="banner">Modo local: os dados ficam só neste navegador (demonstração).</div>` : '';
+
+/* ---------- início ---------- */
+const chipAssim = s => {
+  const r = s.resumo || {};
+  if (r.status === 'em_andamento') return '<span class="chip ac">Em andamento</span>';
+  return r.assimetria == null ? '<span class="chip">—</span>' : `<span class="chip ${r.classe_fraco}">${fmt(r.assimetria)}%</span>`;
+};
+const linhaSessao = s => `<a class="item" href="#/sessao/${s.id}"><div><div class="t">${esc(s.patients?.nome || 'Paciente removido')}</div><div class="s">${esc(s.protocolo_nome)} · ${dt(s.realizado_em)}</div></div>${chipAssim(s)}</a>`;
+
+async function inicio(v) {
+  const [ps, ss] = await Promise.all([db.patients.list(), db.sessions.list()]);
+  const nome = (user.email || '').split('@')[0];
+  v.innerHTML = `${aviso()}
+  <div class="card hero"><h1>Olá${LOCAL ? '' : ', ' + esc(nome)}</h1><p>Escolha um paciente, selecione o protocolo e meça. O resultado é salvo na hora, com o relatório pronto para PDF.</p>
+    <a class="btn primary big" href="#/medir">${ico('bolt')} Iniciar dinamometria</a></div>
+  <div class="grid g3" style="margin-top:14px">
+    <a class="short" href="#/historico">${ico('clock')}<b>Histórico</b><span>${ss.length} dinamometria${ss.length === 1 ? '' : 's'} registrada${ss.length === 1 ? '' : 's'}</span></a>
+    <a class="short" href="#/protocolos">${ico('list')}<b>Protocolos</b><span>Padrão e os seus</span></a>
+    <a class="short" href="#/pacientes">${ico('users')}<b>Pacientes</b><span>${ps.length} cadastrado${ps.length === 1 ? '' : 's'}</span></a>
+    <a class="short" href="#/dinamometro">${ico('dev')}<b>Dinamômetro</b><span id="devTxt">${ble.state.connected ? 'Conectado' : 'Conectar, tarar e calibrar'}</span></a>
+  </div>
+  <div class="card" style="margin-top:14px"><div class="row between" style="margin-bottom:10px"><h2>Últimas dinamometrias</h2><a class="muted small" href="#/historico">Ver todas</a></div>
+    <div class="list">${ss.slice(0, 5).map(linhaSessao).join('') || '<div class="empty">Nenhuma dinamometria ainda.</div>'}</div></div>`;
+}
+
+/* ---------- pacientes ---------- */
+function dialogPaciente(p, depois) {
+  formDialog(p ? 'Editar paciente' : 'Novo paciente', `
+    <div class="field"><label for="pn">Nome completo</label><input id="pn" name="nome" required value="${esc(p?.nome || '')}" autocomplete="off"></div>
+    <div class="f2"><div class="field"><label for="pi">Idade (anos)</label><input id="pi" name="idade" type="number" inputmode="numeric" min="0" max="120" value="${esc(p?.idade ?? '')}"></div>
+    <div class="field"><label for="pp">Peso (kg)</label><input id="pp" name="peso" type="number" inputmode="decimal" step="0.1" min="1" max="400" value="${esc(p?.peso_kg ?? '')}"></div></div>
+    <div class="field"><label for="po">Observações</label><textarea id="po" name="obs">${esc(p?.observacoes || '')}</textarea></div>`,
+  async d => {
+    const nome = d.nome.trim(); if (nome.length < 3) throw new Error('Informe o nome completo.');
+    const idade = d.idade === '' ? null : parseInt(d.idade, 10), peso = d.peso === '' ? null : parseFloat(String(d.peso).replace(',', '.'));
+    if (idade != null && !(idade >= 0 && idade <= 120)) throw new Error('Idade inválida.');
+    if (peso != null && !(peso > 0 && peso < 400)) throw new Error('Peso inválido.');
+    const v = { nome, idade, peso_kg: peso, observacoes: d.obs.trim() || null };
+    const r = p ? await db.patients.update(p.id, v) : await db.patients.create(v);
+    toast('Paciente salvo.'); await depois?.(r);
+  });
+}
+
+async function pacientes(v) {
+  let ps = await db.patients.list(), q = '';
+  const desenha = () => {
+    const l = ps.filter(p => p.nome.toLowerCase().includes(q.toLowerCase()));
+    $('#lista').innerHTML = l.map(p => `<div class="item" data-id="${p.id}"><div><div class="t">${esc(p.nome)}</div><div class="s">${p.idade != null ? p.idade + ' anos' : 'idade não informada'} · ${p.peso_kg != null ? fmt(p.peso_kg) + ' kg' : 'peso não informado'}</div></div>
+      <div class="acts"><button class="btn" data-act="medir" data-id="${p.id}">${ico('bolt')}Medir</button><button class="btn ghost" data-act="edit" data-id="${p.id}">Editar</button><button class="btn ghost danger" data-act="del" data-id="${p.id}">Excluir</button></div></div>`).join('')
+      || `<div class="empty">${ps.length ? 'Ninguém encontrado.' : 'Nenhum paciente cadastrado.'}</div>`;
+  };
+  v.innerHTML = `${aviso()}${topo('Pacientes', 'Cadastro de quem será avaliado', `<button class="btn primary" data-act="novo">${ico('plus')}Novo paciente</button>`)}
+    <div class="card"><div class="field"><input id="q" type="search" placeholder="Buscar por nome" aria-label="Buscar paciente"></div><div class="list" id="lista"></div></div>`;
+  desenha();
+  $('#q').oninput = e => { q = e.target.value; desenha(); };
+  const get = b => ps.find(p => p.id === b.dataset.id);
+  acoes(v, {
+    novo: () => dialogPaciente(null, async () => { ps = await db.patients.list(); desenha(); }),
+    edit: b => dialogPaciente(get(b), async () => { ps = await db.patients.list(); desenha(); }),
+    medir: b => { wiz = { step: 2, patient: get(b) }; location.hash = '#/medir'; },
+    del: async b => {
+      if (!confirm('Excluir este paciente e todas as dinamometrias dele? Não dá para desfazer.')) return;
+      await db.patients.remove(b.dataset.id); ps = await db.patients.list(); desenha(); toast('Paciente excluído.');
+    },
+  });
+}
+
+/* ---------- protocolos ---------- */
+const cardProto = (p, meu) => `<div class="card"><div class="row between"><h3>${esc(p.nome)}</h3><span class="chip ${meu ? 'ac' : ''}">${meu ? 'Meu' : 'Padrão'}</span></div>
+  <p class="muted small" style="margin:8px 0">${esc(p.descricao || 'Sem descrição.')}</p>
+  <div class="row" style="margin-bottom:12px"><span class="chip">${REGIOES[p.regiao]}</span><span class="chip">${p.medidas_por_lado} medidas por lado</span><span class="chip">${p.duracao_s} s de esforço</span><span class="chip">${p.descanso_s} s de descanso</span></div>
+  <div class="row"><button class="btn" data-act="usar" data-id="${p.id}">${ico('bolt')}Usar</button>
+  ${meu ? `<button class="btn ghost" data-act="edit" data-id="${p.id}">Editar</button><button class="btn ghost danger" data-act="del" data-id="${p.id}">Excluir</button>`
+        : `<button class="btn ghost" data-act="dup" data-id="${p.id}">Duplicar e editar</button>`}</div></div>`;
+
+function dialogProtocolo(p, depois) {
+  formDialog(p?.id ? 'Editar protocolo' : 'Novo protocolo', `
+    <div class="field"><label for="n">Nome</label><input id="n" name="nome" required value="${esc(p?.nome || '')}"></div>
+    <div class="field"><label for="r">Região avaliada (define a imagem do relatório)</label><select id="r" name="regiao">${Object.entries(REGIOES).map(([k, t]) => `<option value="${k}" ${p?.regiao === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="field"><label for="d">Descrição / posicionamento</label><textarea id="d" name="descricao">${esc(p?.descricao || '')}</textarea></div>
+    <div class="f2"><div class="field"><label for="m">Medidas por lado (1 a 10)</label><input id="m" name="medidas" type="number" inputmode="numeric" min="1" max="10" value="${p?.medidas_por_lado ?? 3}"></div>
+    <div class="field"><label for="s">Esforço (segundos)</label><input id="s" name="dur" type="number" inputmode="numeric" min="1" max="60" value="${p?.duracao_s ?? 5}"></div></div>
+    <div class="field"><label for="ds">Descanso entre medidas (segundos)</label><input id="ds" name="desc" type="number" inputmode="numeric" min="0" max="600" value="${p?.descanso_s ?? 30}"></div>`,
+  async d => {
+    const nome = d.nome.trim(); if (!nome) throw new Error('Informe o nome do protocolo.');
+    const m = parseInt(d.medidas, 10), s = parseInt(d.dur, 10), ds = parseInt(d.desc, 10);
+    if (!(m >= 1 && m <= 10)) throw new Error('Medidas por lado: de 1 a 10.');
+    if (!(s >= 1 && s <= 60)) throw new Error('Esforço: de 1 a 60 segundos.');
+    if (!(ds >= 0 && ds <= 600)) throw new Error('Descanso: de 0 a 600 segundos.');
+    const val = { nome, regiao: d.regiao, descricao: d.descricao.trim() || null, medidas_por_lado: m, duracao_s: s, descanso_s: ds };
+    if (p?.id) await db.protocols.update(p.id, val); else await db.protocols.create(val);
+    toast('Protocolo salvo.'); await depois?.();
+  });
+}
+
+async function protocolos(v) {
+  let ps = await db.protocols.list();
+  const desenha = () => {
+    const pad = ps.filter(p => !p.user_id), meus = ps.filter(p => p.user_id);
+    v.querySelector('#conteudo').innerHTML = `<h2 style="margin:6px 0 10px">Padrão</h2><div class="grid g2">${pad.map(p => cardProto(p, false)).join('')}</div>
+      <h2 style="margin:22px 0 10px">Meus protocolos</h2>${meus.length ? `<div class="grid g2">${meus.map(p => cardProto(p, true)).join('')}</div>` : '<div class="card empty">Você ainda não criou nenhum. Use “Duplicar e editar” num padrão ou crie do zero.</div>'}`;
+  };
+  v.innerHTML = `${aviso()}${topo('Protocolos', 'Define região, medidas por lado e duração do esforço', `<button class="btn primary" data-act="novo">${ico('plus')}Novo protocolo</button>`)}<div id="conteudo"></div>`;
+  desenha();
+  const get = b => ps.find(p => p.id === b.dataset.id);
+  const recarrega = async () => { ps = await db.protocols.list(); desenha(); };
+  acoes(v, {
+    novo: () => dialogProtocolo(null, recarrega),
+    edit: b => dialogProtocolo(get(b), recarrega),
+    dup: b => dialogProtocolo({ ...get(b), id: null, nome: get(b).nome + ' (cópia)' }, recarrega),
+    usar: b => { wiz = { step: 1, preProto: get(b) }; location.hash = '#/medir'; },
+    del: async b => { if (!confirm('Excluir este protocolo? As dinamometrias já feitas continuam no histórico.')) return; await db.protocols.remove(b.dataset.id); await recarrega(); toast('Protocolo excluído.'); },
+  });
+}
+
+/* ---------- histórico e resultado ---------- */
+async function historico(v) {
+  const ss = await db.sessions.list(); let q = '', reg = '';
+  const desenha = () => {
+    const l = ss.filter(s => (!reg || s.regiao === reg) && (`${s.patients?.nome || ''} ${s.protocolo_nome}`).toLowerCase().includes(q.toLowerCase()));
+    $('#lista').innerHTML = l.map(linhaSessao).join('') || `<div class="empty">${ss.length ? 'Nada com esses filtros.' : 'Nenhuma dinamometria feita ainda.'}</div>`;
+  };
+  v.innerHTML = `${aviso()}${topo('Histórico', 'Todas as dinamometrias salvas', `<a class="btn primary" href="#/medir">${ico('plus')}Nova dinamometria</a>`)}
+    <div class="card"><div class="f2"><div class="field"><input id="q" type="search" placeholder="Buscar paciente ou protocolo" aria-label="Buscar"></div>
+    <div class="field"><select id="rg" aria-label="Região"><option value="">Todas as regiões</option>${Object.entries(REGIOES).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div></div><div class="list" id="lista"></div></div>`;
+  desenha();
+  $('#q').oninput = e => { q = e.target.value; desenha(); };
+  $('#rg').onchange = e => { reg = e.target.value; desenha(); };
+}
+
+function resultadoHTML(s) {
+  const meds = (s.measurements || []).slice().sort((a, b) => a.ordem - b.ordem);
+  const sum = summarize(meds), cls = { D: sum.D?.classe, E: sum.E?.classe };
+  const peso = s.peso_kg ? +s.peso_kg : null;
+  const lin = lado => { const r = sum[lado], m = meds.filter(x => x.lado === lado);
+    return `<tr><td><b>${lado === 'D' ? 'Direito' : 'Esquerdo'}</b>${r?.classe ? ` <span class="chip ${r.classe}">${r.classe === 'verde' ? 'verde' : r.classe}</span>` : ''}</td><td>${m.map(x => fmt(x.pico_kgf)).join(' · ') || '—'}</td><td><b>${fmt(r?.melhor)}</b></td><td>${fmt(r?.media)}</td><td>${peso && r ? fmt(r.melhor / peso, 2) : '—'}</td></tr>`; };
+  const fracoTxt = sum.fraco ? `Lado ${sum.fraco === 'D' ? 'direito' : 'esquerdo'} mais fraco` : sum.assimetria != null ? 'Lados equivalentes' : 'Meça os dois lados para calcular';
+  const em = (s.resumo || {}).status === 'em_andamento';
+  return `<div class="printhead printonly"><h1>Relatório de dinamometria</h1><div class="muted">Dinamômetro FisiOS</div></div>
+  <div class="card"><div class="row between"><div><h2>${esc(s.patients?.nome || 'Paciente')}</h2>
+    <div class="muted small">${s.idade != null ? s.idade + ' anos · ' : ''}${peso ? fmt(peso) + ' kg · ' : ''}${dt(s.realizado_em)}</div>
+    <div style="margin-top:6px"><span class="chip ac">${esc(s.protocolo_nome)}</span> <span class="chip">${s.medidas_por_lado} medidas por lado</span></div></div>
+    ${em ? '<span class="chip ac">Em andamento</span>' : '<span class="chip verde">✓ Salvo no sistema</span>'}</div></div>
+  <div class="kpis" style="margin:14px 0"><div class="kpi ${sum.classe_fraco || ''}"><b>${sum.assimetria == null ? '—' : fmt(sum.assimetria) + '%'}</b><span>Assimetria (melhor de cada lado)</span></div>
+    <div class="kpi"><b>${fracoTxt.startsWith('Lado') ? sum.fraco : '—'}</b><span>${fracoTxt}</span></div>
+    <div class="kpi"><b>${fmt(sum.D?.melhor)}</b><span>Direito, melhor (kgf)</span></div><div class="kpi"><b>${fmt(sum.E?.melhor)}</b><span>Esquerdo, melhor (kgf)</span></div></div>
+  <div class="res"><div class="card">${s.regiao === 'outro' ? '<div class="empty">Protocolo sem imagem de região.</div>' : bodySVG(s.regiao, cls)}${legendHTML()}</div>
+    <div class="stack"><div class="card tblwrap"><table><thead><tr><th>Lado</th><th>Medidas (kgf)</th><th>Melhor</th><th>Média</th><th>kgf/kg</th></tr></thead><tbody>${lin('D')}${lin('E')}</tbody></table>
+      <p class="muted small" style="margin:10px 0 0">${sum.classe_fraco ? CLASSE_TXT[sum.classe_fraco] + '. ' : ''}1 kgf = ${fmt(G, 2)} N. Classificação: até 10% verde, 10 a 20% amarelo, acima de 20% vermelho no lado mais fraco.</p></div>
+      ${meds.some(m => m.curva) ? `<div class="card"><h3 style="margin-bottom:8px">Curvas de força</h3>${curvesSVG(meds)}</div>` : ''}</div></div>
+  <div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Observações</h3>
+    <textarea id="obs" class="noprint" placeholder="Anotações da avaliação">${esc(s.observacoes || '')}</textarea>
+    <p class="printonly">${esc(s.observacoes || '—')}</p></div>
+  <p class="printonly muted small">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Valores de força isométrica medidos por célula de carga; interprete junto à avaliação clínica.</p>`;
+}
+
+async function sessao(v, id) {
+  const s = await db.sessions.get(id);
+  const em = (s.resumo || {}).status === 'em_andamento';
+  v.innerHTML = `${topo('Resultado', '', `<button class="btn" data-act="pdf">${ico('print')}Gerar PDF</button>${em ? '<button class="btn primary" data-act="cont">Continuar medição</button>' : ''}<button class="btn ghost danger" data-act="del">Excluir</button>`)}${resultadoHTML(s)}`;
+  $('#obs').onchange = async e => { await db.sessions.update(id, { observacoes: e.target.value.trim() || null }); toast('Observação salva.'); };
+  acoes(v, {
+    pdf: () => { const o = $('#obs'); if (o) o.blur(); setTimeout(() => print(), 150); },
+    del: async () => { if (!confirm('Excluir esta dinamometria? Não dá para desfazer.')) return; await db.sessions.remove(id); toast('Dinamometria excluída.'); location.hash = '#/historico'; },
+    cont: () => { wiz = { step: 3, patient: { id: s.patient_id, nome: s.patients?.nome, idade: s.idade, peso_kg: s.peso_kg }, protocol: { id: s.protocol_id, nome: s.protocolo_nome, regiao: s.regiao, medidas_por_lado: s.medidas_por_lado, duracao_s: s.resumo?.duracao_s || 5 }, session: s, slots: slotsDe(s.medidas_por_lado, s.measurements), active: 0 }; proxVazio(); location.hash = '#/medir'; },
+  });
+}
+
+/* ---------- aparelho ---------- */
+let liveHist = [], lastConn = null;
+function onBle(st) {
+  const now = performance.now();
+  liveHist.push([now, st.force]); while (liveHist.length && now - liveHist[0][0] > 6000) liveHist.shift();
+  const f = $('#liveF'); if (f) f.textContent = fmt(st.force);
+  const dot = $('#devDot'); if (dot) dot.classList.toggle('on', st.connected);
+  const tx = $('#devTxt'); if (tx) tx.textContent = st.connected ? 'Conectado' : 'Conectar, tarar e calibrar';
+  if (wiz?.rec) recTick(now, st.force);
+  desenhaLive();
+  if (lastConn !== st.connected) { lastConn = st.connected; if (location.hash === '#/medir' && wiz?.step === 3) renderWiz(); if (location.hash === '#/dinamometro') rota(); }
+}
+
+async function aparelho(v) {
+  const st = ble.state;
+  v.innerHTML = `${topo('Dinamômetro', 'Conexão, tara e calibração')}
+  <div class="card live"><div class="row between"><span><i class="dot ${st.connected ? 'on' : ''}" id="devDot2"></i> ${st.connected ? esc(st.name) + ' conectado' : 'Desconectado'}</span>
+    ${st.connected ? `<span class="chip">${fmt(st.hz, 0)} Hz</span>` : ''}</div>
+    <div class="big"><span id="liveF">${fmt(st.force)}</span><small>kgf</small></div><canvas class="lv" id="liveCv"></canvas>
+    <div class="row" style="justify-content:center"><button class="btn primary" data-act="con">${st.connected ? 'Reconectar' : 'Conectar Bluetooth'}</button></div></div>
+  <div class="card" style="margin-top:14px"><h3>Tara e calibração</h3>
+    <p class="muted small">1) Sem carga, toque em Tarar. 2) Aplique uma massa conhecida. 3) Digite a massa em kg e toque em Calibrar. ${st.connected ? (st.cal ? 'O aparelho está calibrado.' : 'O aparelho ainda não está calibrado.') : ''}</p>
+    <div class="row"><button class="btn" data-act="tare" ${st.connected ? '' : 'disabled'}>Tarar</button>
+      <input id="kg" type="number" inputmode="decimal" step="0.01" placeholder="Massa (kg)" style="width:150px"><button class="btn" data-act="cal" ${st.connected ? '' : 'disabled'}>Calibrar</button></div>
+    <div class="field" style="margin-top:12px;max-width:260px"><label for="ft">Filtro</label><select id="ft" ${st.connected ? '' : 'disabled'}>${[[1, 'Sem'], [3, 'Leve (3)'], [5, 'Médio (5)'], [10, 'Forte (10)'], [20, 'Muito forte (20)']].map(([n, t]) => `<option value="${n}" ${st.filt === n ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div id="dmsg" class="muted small" role="status"></div></div>
+  <div class="card" style="margin-top:14px"><h3>Modo do aparelho</h3>
+    <p class="muted small">Este app usa o Bluetooth. Para usar a tela própria do aparelho (Wi-Fi, sem salvar no banco), troque o modo; para voltar, segure o botão BOOT por 3 segundos e solte.</p>
+    <button class="btn ghost" data-act="wifi" ${st.connected ? '' : 'disabled'}>Mudar aparelho para Wi-Fi</button></div>
+  ${!ble.supported() ? '<div class="banner" style="margin-top:14px">Este navegador não tem Bluetooth Web. Use o Chrome no Android, Mac ou Windows. No iPhone e no iPad você ainda pode digitar os valores manualmente na medição.</div>' : ''}`;
+  const dm = t => { $('#dmsg').textContent = t; };
+  $('#ft').onchange = e => ble.setFilter(e.target.value).catch(() => dm('Falha na conexão.'));
+  acoes(v, {
+    con: async () => { try { await ble.connect(); } catch (e) { toast(e.message, true); } },
+    tare: async () => { dm('Tarando...'); try { dm(await ble.tare()); } catch (e) { dm('Falha na conexão. Tente de novo.'); } },
+    cal: async () => { const kg = parseFloat(String($('#kg').value).replace(',', '.')); if (!(kg > 0)) return dm('Digite a massa em kg.'); dm('Calibrando...'); try { dm(await ble.calibrate(kg)); } catch (e) { dm('Falha na conexão. Tente de novo.'); } },
+    wifi: async () => { if (!confirm('Trocar o aparelho para Wi-Fi? Ele reinicia e o Bluetooth some até você voltar com o botão BOOT.')) return; try { await ble.toWifi(); dm('Reiniciando em Wi-Fi. Conecte na rede "Dinamometro" e abra http://192.168.4.1'); } catch (e) { dm('Falha na conexão.'); } },
+  });
+  desenhaLive();
+}
+
+function desenhaLive() {
+  const c = $('#liveCv'); if (!c) return;
+  const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  if (!W) return;
+  c.width = W * dpr; c.height = H * dpr;
+  const x = c.getContext('2d'); x.scale(dpr, dpr); x.clearRect(0, 0, W, H);
+  const rec = wiz?.rec?.ctl?.data;
+  const pts = rec && rec.length > 1 ? rec.map(p => [p[0], p[1]]) : liveHist.map(p => [(p[0] - liveHist[0][0]) / 1000, p[1]]);
+  if (pts.length < 2) return;
+  const t0 = pts[0][0], tm = Math.max(pts[pts.length - 1][0] - t0, rec ? (wiz.protocol.duracao_s + 2) : 6);
+  let fm = 5; for (const p of pts) if (p[1] > fm) fm = p[1]; fm *= 1.15;
+  const X = t => 6 + (t - t0) / tm * (W - 12), Y = f => H - 8 - Math.max(0, f) / fm * (H - 16);
+  x.strokeStyle = 'rgba(255,255,255,.07)'; x.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(0, H * i / 4); x.lineTo(W, H * i / 4); x.stroke(); }
+  const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#22d3ee'); g.addColorStop(1, '#6366f1');
+  x.strokeStyle = g; x.lineWidth = 2.5; x.lineJoin = 'round'; x.beginPath();
+  pts.forEach((p, i) => i ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1]))); x.stroke();
+}
+
+/* ---------- medição (passo a passo) ---------- */
+let wiz = null;
+const slotsDe = (n, meds = []) => { const o = []; for (let i = 1; i <= n; i++) for (const lado of ['D', 'E']) o.push({ lado, ordem: i, m: meds.find(x => x.lado === lado && x.ordem === i) || null }); return o; };
+const proxVazio = () => { const i = wiz.slots.findIndex(s => !s.m); if (i >= 0) wiz.active = i; };
+
+async function medir(v) {
+  if (!wiz || wiz.step === 4) wiz = { step: 1 };
+  await renderWiz();
+}
+
+async function renderWiz() {
+  const v = $('#view'); if (!v || location.hash !== '#/medir') return;
+  const s = wiz.step;
+  const passos = ['Paciente', 'Protocolo', 'Medição', 'Resultado'];
+  const head = `${aviso()}${topo('Nova dinamometria', wiz.patient ? esc(wiz.patient.nome) + (wiz.protocol ? ' · ' + esc(wiz.protocol.nome) : '') : '', s < 4 ? '<button class="btn ghost" data-act="cancela">Cancelar</button>' : '')}
+    <div class="steps">${passos.map((t, i) => `<span class="${i + 1 === s ? 'on' : i + 1 < s ? 'done' : ''}">${i + 1}. ${t}</span>`).join('')}</div>`;
+  if (s === 1) return passo1(v, head);
+  if (s === 2) return passo2(v, head);
+  if (s === 3) return passo3(v, head);
+  return passo4(v);
+}
+
+const cancelaWiz = async () => {
+  if (wiz?.rec) { try { await wiz.rec.ctl.stop(); } catch (e) { /* já parou */ } }
+  const sess = wiz?.session;
+  if (sess && !(wiz.slots || []).some(x => x.m)) { try { await db.sessions.remove(sess.id); } catch (e) { /* sem medidas: rascunho vazio */ } }
+  wiz = null; location.hash = '#/';
+};
+
+async function passo1(v, head) {
+  const ps = await db.patients.list(); let q = '';
+  v.innerHTML = `${head}<div class="card"><div class="row between" style="margin-bottom:10px"><h2>Quem será avaliado?</h2><button class="btn" data-act="novo">${ico('plus')}Novo paciente</button></div>
+    <div class="field"><input id="q" type="search" placeholder="Buscar por nome" aria-label="Buscar paciente"></div><div class="list" id="lista"></div></div>`;
+  const desenha = () => { $('#lista').innerHTML = ps.filter(p => p.nome.toLowerCase().includes(q.toLowerCase())).map(p => `<div class="item" data-act="pick" data-id="${p.id}"><div><div class="t">${esc(p.nome)}</div><div class="s">${p.idade != null ? p.idade + ' anos' : ''} ${p.peso_kg != null ? '· ' + fmt(p.peso_kg) + ' kg' : ''}</div></div><span class="chip ac">Selecionar</span></div>`).join('') || '<div class="empty">Nenhum paciente. Cadastre um novo.</div>'; };
+  desenha(); $('#q').oninput = e => { q = e.target.value; desenha(); };
+  const segue = p => { wiz.patient = p; if (wiz.preProto) criaSessao(wiz.preProto); else { wiz.step = 2; renderWiz(); } };
+  acoes(v, { cancela: cancelaWiz, novo: () => dialogPaciente(null, segue), pick: b => segue(ps.find(p => p.id === b.dataset.id)) });
+}
+
+async function passo2(v, head) {
+  const ps = await db.protocols.list();
+  v.innerHTML = `${head}<div class="grid g2">${ps.map(p => `<div class="card item" style="display:block" data-act="pick" data-id="${p.id}"><div class="row between"><h3>${esc(p.nome)}</h3>${p.user_id ? '<span class="chip ac">Meu</span>' : ''}</div>
+    <div class="row" style="margin-top:8px"><span class="chip">${REGIOES[p.regiao]}</span><span class="chip">${p.medidas_por_lado} por lado</span><span class="chip">${p.duracao_s} s</span></div></div>`).join('')}</div>
+    <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="volta">Voltar</button></div>`;
+  acoes(v, {
+    cancela: cancelaWiz, volta: () => { wiz.step = 1; renderWiz(); },
+    pick: b => criaSessao(ps.find(x => x.id === b.dataset.id)),
+  });
+}
+
+async function criaSessao(p) {
+  try {
+    const sess = await db.sessions.create({ patient_id: wiz.patient.id, protocol_id: p.user_id ? p.id : null, protocolo_nome: p.nome, regiao: p.regiao, medidas_por_lado: p.medidas_por_lado, idade: wiz.patient.idade ?? null, peso_kg: wiz.patient.peso_kg ?? null, resumo: { status: 'em_andamento', duracao_s: p.duracao_s } });
+    Object.assign(wiz, { protocol: p, session: sess, slots: slotsDe(p.medidas_por_lado), active: 0, step: 3 }); renderWiz();
+  } catch (e) { toast('Não consegui iniciar: ' + e.message, true); }
+}
+
+function passo3(v, head) {
+  const st = ble.state, { slots, active, protocol: p } = wiz, rec = !!wiz.rec;
+  const cheio = lado => slots.some(s => s.lado === lado && s.m);
+  const col = lado => `<div><h3>${lado === 'D' ? 'Direito (D)' : 'Esquerdo (E)'}</h3>${slots.map((s, i) => s.lado !== lado ? '' : `<button class="slot ${s.m ? 'full' : ''} ${i === active ? 'act' : ''}" data-act="slot" data-i="${i}" ${rec ? 'disabled' : ''}><span>${lado}${s.ordem}</span><b>${s.m ? fmt(s.m.pico_kgf) + ' kgf' : (i === active ? 'medir agora' : '—')}</b></button>`).join('')}</div>`;
+  const a = slots[active];
+  v.innerHTML = `${head}
+  ${wiz.unsaved ? `<div class="banner">Não consegui salvar a última medida (${esc(wiz.unsaved.erro)}). <button class="btn" data-act="retry">Tentar salvar de novo</button></div>` : ''}
+  <div class="res"><div class="card live"><div class="row between"><span><i class="dot ${st.connected ? 'on' : ''}"></i> ${st.connected ? 'Dinamômetro conectado' : 'Dinamômetro desconectado'}</span>${st.connected ? '' : '<button class="btn" data-act="con">Conectar</button>'}</div>
+      <div class="muted small" style="margin-top:6px">Medida atual: <b>${a.lado}${a.ordem}</b> · esforço de ${p.duracao_s} s · descanso de ${p.descanso_s} s</div>
+      <div class="big"><span id="liveF">${fmt(st.force)}</span><small>kgf</small></div>
+      <canvas class="lv" id="liveCv"></canvas>
+      <div id="recInfo" class="muted small" role="status">${rec ? 'Aguardando esforço…' : 'Pronto. Toque em Iniciar e faça força.'}</div><div class="recbar"><i id="recBar"></i></div>
+      <div class="row" style="justify-content:center;margin-top:14px">
+        ${rec ? '<button class="btn danger big" data-act="parar">Parar</button>' : `<button class="btn primary big" data-act="iniciar" ${st.connected ? '' : 'disabled'}>Iniciar</button><button class="btn" data-act="manual">Digitar valor</button>`}</div></div>
+    <div class="card"><h2 style="margin-bottom:12px">${esc(p.nome)}</h2><div class="slots">${col('D')}${col('E')}</div>
+      <div class="row end" style="margin-top:14px"><button class="btn primary" data-act="fim" ${cheio('D') && cheio('E') && !rec ? '' : 'disabled'}>Finalizar e ver resultado</button></div>
+      <p class="muted small" style="margin:8px 0 0">Cada medida é salva no sistema assim que termina. Toque numa medida para refazer. É preciso ao menos uma medida de cada lado para finalizar.</p></div></div>`;
+  desenhaLive();
+  acoes(v, {
+    cancela: cancelaWiz,
+    con: async () => { try { await ble.connect(); } catch (e) { toast(e.message, true); } },
+    slot: b => { wiz.active = +b.dataset.i; renderWiz(); },
+    iniciar: iniciaGravacao,
+    parar: () => fimGravacao(!wiz.rec.onset),
+    manual: () => formDialog(`Digitar valor (${a.lado}${a.ordem})`, `<div class="field"><label for="mv">Força máxima (kgf)</label><input id="mv" name="v" type="number" inputmode="decimal" step="0.1" min="0.1"></div><p class="muted small">Use quando o dinamômetro não estiver conectado. Fica marcado como valor digitado.</p>`,
+      async d => { const x = parseFloat(String(d.v).replace(',', '.')); if (!(x > 0)) throw new Error('Informe um valor maior que zero.'); await salvaMedida({ pico_kgf: x }, true, null); }),
+    retry: async () => { const u = wiz.unsaved; wiz.unsaved = null; wiz.active = u.i; await salvaMedida(u.vals, u.manual, u.curva); },
+    fim: finaliza,
+  });
+}
+
+async function iniciaGravacao() {
+  try {
+    const ctl = await ble.capture();
+    wiz.rec = { ctl, t0: performance.now(), onset: null }; renderWiz();
+  } catch (e) { toast(e.message, true); }
+}
+
+function recTick(now, f) {
+  const r = wiz.rec; if (!r || r.ending) return;
+  const dur = wiz.protocol.duracao_s;
+  if (r.onset == null) { if (f >= ONSET) r.onset = now; else if (now - r.t0 > 30000) return fimGravacao(true); }
+  const info = $('#recInfo'), bar = $('#recBar');
+  if (r.onset == null) { if (info) info.textContent = 'Aguardando esforço…'; return; }
+  const el = (now - r.onset) / 1000;
+  if (info) info.textContent = `Gravando… ${fmt(Math.min(el, dur))} / ${dur} s`;
+  if (bar) bar.style.width = Math.min(100, el / dur * 100) + '%';
+  if (el >= dur) fimGravacao(false);
+}
+
+async function fimGravacao(cancel) {
+  const r = wiz.rec; if (!r || r.ending) return; r.ending = true;
+  let data = []; try { data = await r.ctl.stop(); } catch (e) { data = r.ctl.data; }
+  wiz.rec = null;
+  const a = cancel ? null : analyze(data);
+  if (!a || a.pico < ONSET) { toast(cancel ? 'Nenhuma força detectada. Medida cancelada.' : 'Força muito baixa. Tente de novo.', true); return renderWiz(); }
+  await salvaMedida({ pico_kgf: +a.pico.toFixed(3), tempo_pico_s: +a.tempo_pico_s.toFixed(3), rfd_kgf_s: +a.rfd_kgf_s.toFixed(2), impulso_kgf_s: +a.impulso_kgf_s.toFixed(3), duracao_s: +a.duracao_s.toFixed(3) }, false, curve(data));
+}
+
+async function salvaMedida(vals, manual, curva) {
+  const i = wiz.active, s = wiz.slots[i];
+  try {
+    if (s.m) { await db.measurements.remove(s.m.id); s.m = null; }
+    s.m = await db.measurements.insert({ session_id: wiz.session.id, lado: s.lado, ordem: s.ordem, manual, curva, ...vals });
+    toast(`${s.lado}${s.ordem}: ${fmt(vals.pico_kgf)} kgf salvo.`);
+    proxVazio();
+  } catch (e) { wiz.unsaved = { i, vals, manual, curva, erro: e.message }; }
+  renderWiz();
+}
+
+async function finaliza() {
+  try {
+    const meds = wiz.slots.map(s => s.m).filter(Boolean), sum = summarize(meds);
+    const r = { status: 'finalizada', duracao_s: wiz.protocol.duracao_s, D: sum.D && { melhor: sum.D.melhor, media: sum.D.media, n: sum.D.n }, E: sum.E && { melhor: sum.E.melhor, media: sum.E.media, n: sum.E.n }, assimetria: sum.assimetria, fraco: sum.fraco, classe_fraco: sum.classe_fraco };
+    await db.sessions.update(wiz.session.id, { resumo: r });
+    wiz.result = await db.sessions.get(wiz.session.id); wiz.step = 4; renderWiz();
+  } catch (e) { toast('Não consegui finalizar: ' + e.message, true); }
+}
+
+function passo4(v) {
+  const s = wiz.result;
+  v.innerHTML = `${topo('Resultado', '', `<button class="btn" data-act="pdf">${ico('print')}Gerar PDF</button><a class="btn" href="#/historico">Histórico</a><button class="btn primary" data-act="nova">Nova dinamometria</button>`)}${resultadoHTML(s)}`;
+  $('#obs').onchange = async e => { await db.sessions.update(s.id, { observacoes: e.target.value.trim() || null }); toast('Observação salva.'); };
+  acoes(v, {
+    pdf: () => { $('#obs')?.blur(); setTimeout(() => print(), 150); },
+    nova: () => { wiz = null; location.hash = '#/medir'; rota(); },
+  });
+}
+
+boot();

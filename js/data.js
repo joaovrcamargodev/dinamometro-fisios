@@ -1,0 +1,95 @@
+// Camada de dados. Padrão: Supabase (banco na nuvem, por usuário). Com ?local=1 usa o navegador (só para demonstração e testes).
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+export const LOCAL = new URLSearchParams(location.search).has('local') || !SUPABASE_URL;
+
+const ERROS = {
+  'Invalid login credentials': 'E-mail ou senha incorretos.',
+  'Email not confirmed': 'Confirme seu e-mail antes de entrar (veja a caixa de entrada e o spam).',
+  'User already registered': 'Este e-mail já tem cadastro. Use Entrar.',
+  'Failed to fetch': 'Sem conexão com o servidor. Verifique a internet.',
+};
+const traduz = m => {
+  for (const k in ERROS) if (m.includes(k)) return ERROS[k];
+  if (/at least 6 characters/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.';
+  if (/rate limit/i.test(m)) return 'Muitas tentativas. Aguarde alguns minutos.';
+  return m;
+};
+
+const PADRAO = [
+  ['Quadríceps (extensão de joelho)', 'quadriceps', 'Isométrico. Sentado, joelho em posição padronizada (ex.: 90°), célula de carga na região distal da perna. Esforço máximo por alguns segundos.'],
+  ['Posterior de coxa (flexão de joelho)', 'posterior', 'Isométrico. Joelho em posição padronizada, célula de carga no calcanhar/região distal da perna. Esforço máximo por alguns segundos.'],
+  ['Panturrilha (flexão plantar)', 'panturrilha', 'Isométrico. Tornozelo em posição neutra, célula de carga sob o antepé. Esforço máximo por alguns segundos.'],
+  ['Adutores de quadril', 'adutores', 'Isométrico. Célula de carga na face medial do joelho ou tornozelo, quadril em posição padronizada. Esforço máximo por alguns segundos.'],
+  ['Abdutores de quadril', 'abdutores', 'Isométrico. Célula de carga na face lateral do joelho ou tornozelo, quadril em posição padronizada. Esforço máximo por alguns segundos.'],
+].map(([nome, regiao, descricao], i) => ({ id: 'padrao-' + i, user_id: null, nome, regiao, descricao, medidas_por_lado: 3, duracao_s: 5, descanso_s: 30, created_at: '2026-01-01' }));
+
+function criaSupabase() {
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  const ok = ({ data, error }) => { if (error) throw new Error(traduz(error.message)); return data; };
+  const tabela = (t, ordem) => ({
+    list: async () => ok(await sb.from(t).select('*').order(ordem[0], { ascending: ordem[1] })),
+    create: async v => ok(await sb.from(t).insert(v).select().single()),
+    update: async (id, v) => ok(await sb.from(t).update(v).eq('id', id).select().single()),
+    remove: async id => ok(await sb.from(t).delete().eq('id', id)),
+  });
+  return {
+    auth: {
+      user: async () => (await sb.auth.getSession()).data.session?.user || null,
+      signIn: async (email, password) => ok(await sb.auth.signInWithPassword({ email, password })),
+      signUp: async (email, password) => { const d = ok(await sb.auth.signUp({ email, password })); return { precisaConfirmar: !d.session }; },
+      signOut: async () => { await sb.auth.signOut(); },
+    },
+    patients: tabela('patients', ['nome', true]),
+    protocols: tabela('protocols', ['created_at', true]),
+    sessions: {
+      list: async () => ok(await sb.from('sessions').select('id,patient_id,protocolo_nome,regiao,realizado_em,resumo,patients(nome)').order('realizado_em', { ascending: false })),
+      get: async id => ok(await sb.from('sessions').select('*, patients(nome,idade,peso_kg), measurements(*)').eq('id', id).single()),
+      create: async v => ok(await sb.from('sessions').insert(v).select().single()),
+      update: async (id, v) => ok(await sb.from('sessions').update(v).eq('id', id).select().single()),
+      remove: async id => ok(await sb.from('sessions').delete().eq('id', id)),
+    },
+    measurements: {
+      insert: async v => ok(await sb.from('measurements').insert(v).select().single()),
+      remove: async id => ok(await sb.from('measurements').delete().eq('id', id)),
+    },
+  };
+}
+
+function criaLocal() {
+  const K = 'fisios_local_v1';
+  const ld = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch (e) { return {}; } };
+  const L = () => Object.assign({ patients: [], protocols: [], sessions: [], measurements: [] }, ld());
+  const sv = d => localStorage.setItem(K, JSON.stringify(d));
+  const id = () => crypto.randomUUID();
+  const tabela = t => ({
+    list: async () => L()[t].slice().sort((a, b) => (t === 'patients' ? a.nome.localeCompare(b.nome) : a.created_at.localeCompare(b.created_at))),
+    create: async v => { const d = L(); const r = { id: id(), user_id: 'local', created_at: new Date().toISOString(), ...v }; d[t].push(r); sv(d); return r; },
+    update: async (i, v) => { const d = L(); const r = d[t].find(x => x.id === i); Object.assign(r, v); sv(d); return r; },
+    remove: async i => { const d = L(); d[t] = d[t].filter(x => x.id !== i); if (t === 'patients') { const ss = d.sessions.filter(s => s.patient_id === i).map(s => s.id); d.sessions = d.sessions.filter(s => s.patient_id !== i); d.measurements = d.measurements.filter(m => !ss.includes(m.session_id)); } sv(d); },
+  });
+  const pat = (d, pid) => { const p = d.patients.find(x => x.id === pid); return p ? { nome: p.nome, idade: p.idade, peso_kg: p.peso_kg } : null; };
+  const protocols = tabela('protocols');
+  return {
+    auth: {
+      user: async () => ({ id: 'local', email: 'modo local (neste navegador)' }),
+      signIn: async () => ({}), signUp: async () => ({ precisaConfirmar: false }), signOut: async () => {},
+    },
+    patients: tabela('patients'),
+    protocols: { ...protocols, list: async () => [...PADRAO, ...await protocols.list()] },
+    sessions: {
+      list: async () => { const d = L(); return d.sessions.map(s => ({ ...s, patients: pat(d, s.patient_id) })).sort((a, b) => b.realizado_em.localeCompare(a.realizado_em)); },
+      get: async i => { const d = L(); const s = d.sessions.find(x => x.id === i); return { ...s, patients: pat(d, s.patient_id), measurements: d.measurements.filter(m => m.session_id === i) }; },
+      create: async v => { const d = L(); const r = { id: id(), user_id: 'local', realizado_em: new Date().toISOString(), created_at: new Date().toISOString(), ...v }; d.sessions.push(r); sv(d); return r; },
+      update: async (i, v) => { const d = L(); const r = d.sessions.find(x => x.id === i); Object.assign(r, v); sv(d); return r; },
+      remove: async i => { const d = L(); d.sessions = d.sessions.filter(s => s.id !== i); d.measurements = d.measurements.filter(m => m.session_id !== i); sv(d); },
+    },
+    measurements: {
+      insert: async v => { const d = L(); const r = { id: id(), user_id: 'local', ...v }; d.measurements.push(r); sv(d); return r; },
+      remove: async i => { const d = L(); d.measurements = d.measurements.filter(m => m.id !== i); sv(d); },
+    },
+  };
+}
+
+export const db = LOCAL ? criaLocal() : criaSupabase();
+export const auth = db.auth;
