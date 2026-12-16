@@ -58,4 +58,4 @@ export function summarize(meds) {
 }
 
 export const REGIOES = { quadriceps: 'Quadríceps', posterior: 'Posterior de coxa', panturrilha: 'Panturrilha', adutores: 'Adutores', abdutores: 'Abdutores', outro: 'Outro (sem imagem)' };
-export const CLASSE_TXT = { verde: 'Dentro do esperado (até 10%)', amarelo: 'Atenção (10 a 20%)', vermelho: 'Assimetria alta (acima de 20%)' };
+export const CLASSE_TXT = { verde: 'Diferença dentro do esperado (até 10%)', amarelo: 'Diferença pede atenção (10 a 20%)', vermelho: 'Assimetria alta (diferença acima de 20%)' };

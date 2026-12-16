@@ -20,11 +20,11 @@ async function mantemTela(on) {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.body.classList.contains('foco')) mantemTela(true); });
 let ac = null;
 // Bipe curto pelo Web Audio. O contexto nasce no toque em Iniciar (iOS e Chrome exigem gesto)
-function beep(freq, dur = .14) {
+function beep(freq, dur = .14, vol = .35) {
   try {
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
     o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     o.start(t); o.stop(t + dur + .02);
   } catch (e) { /* sem áudio: fica só a contagem na tela */ }
 }
@@ -75,7 +75,7 @@ async function boot() {
 
 function telaLogin() {
   $('#root').innerHTML = `<div class="login">
-    <aside class="lg-hero"><div class="wm">FisiOS</div>
+    <aside class="lg-hero"><img class="wm" src="brand/FisiOS_Principal_Branco.svg" alt="FisiOS" width="141" height="56">
       <div><h1>Dinamometria sem <mark>planilha</mark>.</h1><p>Cadastre o paciente, meça os dois lados e o relatório em PDF sai pronto. Cada medida fica salva no sistema, não no aparelho.</p></div></aside>
     <section class="lg-form"><form id="fl" novalidate>
       <h2>Entrar</h2><div class="muted">Dinamômetro FisiOS</div>
@@ -104,10 +104,11 @@ const NAV = [['#/', 'home', 'Início'], ['#/pacientes', 'users', 'Pacientes'], [
 function telaApp() {
   $('#root').innerHTML = `<div class="shell">
     <nav class="nav" aria-label="Principal">
-      <div class="brand"><b>FisiOS</b><small>Dinamômetro</small></div>
+      <div class="brand"><img class="lg-full" src="brand/FisiOS_Principal_Branco.svg" alt="FisiOS" width="150" height="59"><img class="lg-ico" src="icons/icon.svg" alt="FisiOS" width="44" height="44"><small>Dinamômetro</small></div>
       ${NAV.map(([h, i, t]) => `<a href="${h}" data-nav="${h}">${ico(i)}<span>${t}</span></a>`).join('')}
       <a href="#/dinamometro" data-nav="#/dinamometro" class="foot">${ico('dev')}<span>Aparelho <i class="dot" id="devDot"></i></span></a>
     </nav>
+    <header class="mbar"><img src="brand/FisiOS_Principal_Branco.svg" alt="FisiOS" width="126" height="50"></header>
     <main id="view"></main></div>`;
   ble.onChange(onBle);
   window.addEventListener('hashchange', rota);
@@ -268,11 +269,14 @@ function resultadoHTML(s) {
   const meds = (s.measurements || []).slice().sort((a, b) => a.ordem - b.ordem);
   const sum = summarize(meds), cls = { D: sum.D?.classe, E: sum.E?.classe };
   const peso = s.peso_kg ? +s.peso_kg : null;
+  // Diferença de força do lado mais fraco em relação ao mais forte: (maior - menor) / maior
+  const dif = (lado, k) => { const o = sum[lado === 'D' ? 'E' : 'D'], r = sum[lado]; if (!r || !o || !(Math.max(r[k], o[k]) > 0)) return '—';
+    const p = (o[k] - r[k]) / Math.max(r[k], o[k]) * 100; return p > 0.05 ? `<b>−${fmt(p)}%</b> <span class="muted small">(${fmt(o[k] - r[k])} kgf)</span>` : p < -0.05 ? '<span class="muted">mais forte</span>' : '0%'; };
   const lin = lado => { const r = sum[lado], m = meds.filter(x => x.lado === lado);
-    return `<tr><td><b>${lado === 'D' ? 'Direito' : 'Esquerdo'}</b>${r?.classe ? ` <span class="chip ${r.classe}">${r.classe === 'verde' ? 'verde' : r.classe}</span>` : ''}</td><td>${m.map(x => fmt(x.pico_kgf)).join(' · ') || '—'}</td><td><b>${fmt(r?.melhor)}</b></td><td>${fmt(r?.media)}</td><td>${peso && r ? fmt(r.melhor / peso, 2) : '—'}</td></tr>`; };
+    return `<tr><td><b>${lado === 'D' ? 'Direito' : 'Esquerdo'}</b>${r?.classe ? ` <span class="chip ${r.classe}">${sum.fraco ? (sum.fraco === lado ? 'mais fraco' : 'mais forte') : 'equivalente'}</span>` : ''}</td><td>${m.map(x => fmt(x.pico_kgf)).join(' · ') || '—'}</td><td><b>${fmt(r?.melhor)}</b></td><td>${fmt(r?.media)}</td><td>${peso && r ? fmt(r.melhor / peso, 2) : '—'}</td><td>${dif(lado, 'melhor')}</td></tr>`; };
   const fracoTxt = sum.fraco ? `Lado ${sum.fraco === 'D' ? 'direito' : 'esquerdo'} mais fraco` : sum.assimetria != null ? 'Lados equivalentes' : 'Meça os dois lados para calcular';
   const em = (s.resumo || {}).status === 'em_andamento';
-  return `<div class="printhead printonly"><h1>Relatório de dinamometria</h1><div class="muted">Dinamômetro FisiOS</div></div>
+  return `<div class="printhead printonly"><img src="brand/FisiOS_Principal_Azul.svg" alt="FisiOS" width="132" height="52" style="margin-bottom:10px"><h1>Relatório de dinamometria</h1><div class="muted">Dinamômetro FisiOS</div></div>
   <div class="card"><div class="row between"><div><h2>${esc(s.patients?.nome || 'Paciente')}</h2>
     <div class="muted small">${s.idade != null ? s.idade + ' anos · ' : ''}${peso ? fmt(peso) + ' kg · ' : ''}${dt(s.realizado_em)}</div>
     <div style="margin-top:6px"><span class="chip ac">${esc(s.protocolo_nome)}</span> <span class="chip">${s.medidas_por_lado} medidas por lado</span></div></div>
@@ -281,8 +285,8 @@ function resultadoHTML(s) {
     <div class="kpi"><b>${fracoTxt.startsWith('Lado') ? sum.fraco : '—'}</b><span>${fracoTxt}</span></div>
     <div class="kpi"><b>${fmt(sum.D?.melhor)}</b><span>Direito, melhor (kgf)</span></div><div class="kpi"><b>${fmt(sum.E?.melhor)}</b><span>Esquerdo, melhor (kgf)</span></div></div>
   <div class="res"><div class="card">${s.regiao === 'outro' ? '<div class="empty">Protocolo sem imagem de região.</div>' : bodySVG(s.regiao, cls)}${legendHTML()}</div>
-    <div class="stack"><div class="card tblwrap"><table><thead><tr><th>Lado</th><th>Medidas (kgf)</th><th>Melhor</th><th>Média</th><th>kgf/kg</th></tr></thead><tbody>${lin('D')}${lin('E')}</tbody></table>
-      <p class="muted small" style="margin:10px 0 0">${sum.classe_fraco ? CLASSE_TXT[sum.classe_fraco] + '. ' : ''}1 kgf = ${fmt(G, 2)} N. Classificação: até 10% verde, 10 a 20% amarelo, acima de 20% vermelho no lado mais fraco.</p></div>
+    <div class="stack"><div class="card tblwrap"><table><thead><tr><th>Lado</th><th>Medidas (kgf)</th><th>Melhor</th><th>Média</th><th>kgf/kg</th><th>Diferença de força</th></tr></thead><tbody>${lin('D')}${lin('E')}</tbody></table>
+      <p class="muted small" style="margin:10px 0 0">${sum.classe_fraco ? CLASSE_TXT[sum.classe_fraco] + '. ' : ''}1 kgf = ${fmt(G, 2)} N. A diferença mostra quanto o lado mais fraco tem a menos de força que o mais forte. Até 10% é esperado, de 10 a 20% pede atenção e acima de 20% é assimetria alta.</p></div>
       ${meds.some(m => m.curva) ? `<div class="card"><h3 style="margin-bottom:8px">Curvas de força</h3>${curvesSVG(meds)}</div>` : ''}</div></div>
   <div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Observações</h3>
     <textarea id="obs" class="noprint" placeholder="Anotações da avaliação">${esc(s.observacoes || '')}</textarea>
@@ -423,7 +427,8 @@ function passo3(v, head) {
   v.innerHTML = `${head}
   ${wiz.unsaved ? `<div class="banner">Não consegui salvar a última medida (${esc(wiz.unsaved.erro)}). <button class="btn" data-act="retry">Tentar salvar de novo</button></div>` : ''}
   <div class="res"><div class="card live"><div class="row between"><span><i class="dot ${st.connected ? 'on' : ''}"></i> ${st.connected ? 'Dinamômetro conectado' : 'Dinamômetro desconectado'}</span>${st.connected ? '' : '<button class="btn" data-act="con">Conectar</button>'}</div>
-      <div class="atual"><span class="chip ac">${a.lado === 'D' ? 'Direito' : 'Esquerdo'} · medida ${a.ordem} de ${p.medidas_por_lado}</span>${wiz.rest ? `<span class="chip" id="rest">${tDesc(wiz.rest - performance.now())}</span><button class="btn ghost" data-act="pulaRest">Pular descanso</button>` : `<span class="muted small">esforço de ${p.duracao_s} s${p.descanso_s ? ' · descanso de ' + p.descanso_s + ' s' : ''}</span>`}</div>
+      <div class="atual"><span class="chip ac">${a.lado === 'D' ? 'Direito' : 'Esquerdo'} · medida ${a.ordem} de ${p.medidas_por_lado}</span><span class="muted small">esforço de ${p.duracao_s} s${p.descanso_s ? ' · descanso de ' + p.descanso_s + ' s' : ''}</span></div>
+      ${wiz.rest ? `<div class="rest" role="timer"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" id="restArc" cx="32" cy="32" r="28" stroke-dasharray="${ARC.toFixed(1)}" stroke-dashoffset="${offDesc(wiz)}"/></svg><div class="rtx"><b class="rt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5M12 2.5v3.5"/></svg><span id="rest">${tDesc(wiz.rest - performance.now())}</span></b><span class="muted small">Descanso. Pode iniciar antes, se quiser.</span></div><button class="btn" data-act="pulaRest">Pular</button></div>` : ''}
       ${cd ? `<div class="count" role="status" aria-live="assertive">${cd}</div>` : `<div class="big"><span id="liveF">${fmt(st.force)}</span><small>kgf</small></div>`}
       <canvas class="lv" id="liveCv"></canvas>
       <div id="recInfo" class="muted small" role="status">${cd ? 'Prepare-se. A medida começa depois do sinal.' : rec ? 'Aguardando esforço…' : 'Pronto. Toque em Iniciar, espere o sinal e faça força.'}</div><div class="recbar"><i id="recBar"></i></div>
@@ -456,7 +461,7 @@ async function iniciaGravacao() {
     w.cd = n; renderWiz(); beep(660); await espera(1000);
     if (wiz !== w || !w.cd) return;   // cancelou durante a contagem
   }
-  w.cd = 0; beep(1100, .4);
+  w.cd = 0; beep(1100, .5, .9);
   try {
     const ctl = await ble.capture();
     w.rec = { ctl, t0: performance.now(), onset: null };
@@ -489,15 +494,19 @@ async function fimGravacao(cancel) {
 // Descanso opcional: só mostra a contagem; Iniciar continua liberado
 function iniciaDescanso() {
   const w = wiz, s = w.protocol.descanso_s; if (!(s > 0)) return;
-  clearInterval(w.restT); w.rest = performance.now() + s * 1000;
+  clearInterval(w.restT); w.restTotal = s * 1000; w.lb = 0; w.rest = performance.now() + s * 1000;
   w.restT = setInterval(() => {
     const falta = Math.ceil((w.rest - performance.now()) / 1000);
     if (wiz !== w || !w.rest || !document.body.classList.contains('foco')) return clearInterval(w.restT);
-    if (falta <= 0) { w.rest = 0; clearInterval(w.restT); beep(880, .25); return renderWiz(); }
-    const el = $('#rest'); if (el) el.textContent = tDesc(w.rest - performance.now());
+    if (falta <= 0) { w.rest = 0; clearInterval(w.restT); beep(1100, .6, .9); return renderWiz(); }
+    if (falta <= 3 && w.lb !== falta) { w.lb = falta; beep(660); }
+    pintaDesc(w);
   }, 250);
 }
-const tDesc = ms => { const f = Math.max(0, Math.ceil(ms / 1000)); return `Descanso ${Math.floor(f / 60)}:${String(f % 60).padStart(2, '0')}`; };
+const ARC = 2 * Math.PI * 28;
+const tDesc = ms => { const f = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(f / 60)}:${String(f % 60).padStart(2, '0')}`; };
+const offDesc = w => (ARC * (1 - Math.max(0, w.rest - performance.now()) / w.restTotal)).toFixed(1);
+function pintaDesc(w) { const t = $('#rest'), a = $('#restArc'); if (t) t.textContent = tDesc(w.rest - performance.now()); if (a) a.setAttribute('stroke-dashoffset', offDesc(w)); }
 const paraDescanso = () => { if (wiz) { wiz.rest = 0; clearInterval(wiz.restT); } };
 
 async function salvaMedida(vals, manual, curva) {

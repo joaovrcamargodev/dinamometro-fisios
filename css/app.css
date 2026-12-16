@@ -132,7 +132,8 @@ canvas.lv{width:100%;height:170px;display:block;border-radius:14px;background:va
 @media(min-width:900px){.res{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
 svg.body{width:100%;max-width:520px;margin:0 auto;display:block}
 svg.body .bd{fill:var(--body);stroke:var(--bodyln);stroke-width:1.2}
-svg.body .ln{stroke:var(--bodyln);stroke-width:1.2}
+svg.body .ln,svg.body .ln path{stroke:#0b1f4f4d;stroke-width:1;fill:none}
+svg.body .sh{fill:#0b1f4f14}
 svg.body .badge{fill:#fff;stroke:var(--line2);stroke-width:1.5}
 svg.body text{fill:var(--grafite);font-size:12px;font-weight:700;font-family:inherit}
 svg.body text.cap{fill:var(--mut);font-weight:500;font-size:12px}
@@ -199,3 +200,23 @@ a,button,.item,.slot,.card.item{touch-action:manipulation;-webkit-tap-highlight-
   dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:24px 24px 0 0;border-bottom:0}
   .dlg{padding:22px 18px calc(18px + env(safe-area-inset-bottom))}
 }
+
+/* marca */
+.lg-hero img.wm{display:block;width:141px;height:auto}
+.nav .brand img{display:block;height:auto}
+.nav .brand .lg-full{display:none;width:150px}
+.nav .brand .lg-ico{width:44px;margin:0 auto;border-radius:10px}
+@media(min-width:1100px){.nav .brand .lg-full{display:block}.nav .brand .lg-ico{display:none}}
+.mbar{display:flex;align-items:center;padding:6px 16px;background:var(--profundo);position:sticky;top:0;z-index:15}
+.mbar img{display:block;height:auto}
+@media(min-width:768px){.mbar{display:none}}
+body.foco .mbar{display:none}
+.printhead img{display:block;height:auto}
+/* descanso */
+.rest{display:flex;align-items:center;gap:14px;text-align:left;margin:12px 0 2px;padding:12px 14px;border-radius:16px;background:var(--destaque);border:1px solid var(--line)}
+.ring{width:64px;height:64px;flex:none;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:6}
+.ring .bg{stroke:var(--ceu)}.ring .fg{stroke:var(--azul);stroke-linecap:round;transition:stroke-dashoffset .3s linear}
+.rtx{flex:1;display:flex;flex-direction:column;min-width:0}
+.rt{display:flex;align-items:center;gap:8px;font-family:var(--t);font-weight:800;font-size:1.7rem;font-variant-numeric:tabular-nums;color:var(--profundo);line-height:1.1}
+.rt svg{width:22px;height:22px;color:var(--azul)}
