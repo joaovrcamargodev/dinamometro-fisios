@@ -146,7 +146,7 @@ svg.body text.cap{fill:var(--mut);font-weight:500;font-size:44px}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .legend i.cD{background:var(--cD)}.legend i.cE{background:var(--cE)}
 svg.curves{width:100%;height:auto}
-svg.curves .gl{stroke:#e6ecf7}svg.curves .ax{fill:var(--mut);font-size:11px}
+svg.curves .gl{stroke:#e6ecf7}svg.curves .ax{fill:var(--mut);font-size:12px}
 svg.curves .cv{stroke-width:2;opacity:.9}svg.curves .cv.D{stroke:var(--cD)}svg.curves .cv.E{stroke:var(--cE)}
 .printhead{margin-bottom:14px}
 
@@ -230,3 +230,23 @@ body.foco .mbar{display:none}
 .dif{display:inline-flex;flex-direction:column;align-items:center;line-height:1.2;padding:6px 14px;border-radius:14px;white-space:nowrap}
 .dif b{font-family:var(--t);font-size:1.05rem;font-weight:800}.dif small{font-size:.78rem;font-weight:600}
 .dif.verde{background:#e0f3e8;color:#1b6a3d}.dif.amarelo{background:#fbefc6;color:#6e5100}.dif.vermelho{background:#fbe1e1;color:#9a2222}
+
+/* resumo por lado */
+.lados{padding:8px 20px 16px}
+.lado{border-bottom:1px solid #e6ecf7}
+.lado summary,.lado .sm{display:flex;align-items:center;gap:8px;padding:14px 0;cursor:pointer;list-style:none;white-space:nowrap}
+.lado summary::-webkit-details-marker{display:none}
+.lado summary b{font-family:var(--t);font-weight:800;min-width:0}
+.lado .med{color:var(--mut);font-size:.86rem;font-variant-numeric:tabular-nums;margin-left:auto}
+.lado .dif{flex-direction:row;gap:6px;padding:3px 10px;border-radius:12px}
+.lado .dif b{font-size:.92rem}.lado .dif small{font-size:.76rem}
+.lado .chv{display:inline-flex;color:var(--mut)}.lado .chv svg{width:20px;height:20px;transform:rotate(-90deg);transition:transform .18s}
+.lado[open] .chv svg{transform:rotate(90deg)}
+.mlist{padding:0 0 12px}
+.mlist>div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:.92rem;font-variant-numeric:tabular-nums}
+.mlist>div+div{border-top:1px dashed #e6ecf7}
+.mlist .chip{margin-left:6px}
+@media(max-width:380px){.lado .med{font-size:.8rem}.lado .dif small{display:none}}
+@media print{.lado summary .chv{display:none}}
+.lado .sh{display:none}
+@media(max-width:430px){.lado .lg{display:none}.lado .sh{display:inline}.lado summary{gap:6px}}

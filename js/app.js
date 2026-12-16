@@ -1,7 +1,7 @@
 import { db, auth, LOCAL } from './data.js';
 import * as ble from './ble.js';
 import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G } from './analysis.js';
-import { bodySVG, legendHTML, curvesSVG } from './body.js';
+import { bodySVG, legendHTML, curvesSVG, histSVG } from './body.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -297,8 +297,13 @@ function resultadoHTML(s) {
   // Diferença de força do lado mais fraco em relação ao mais forte: (maior - menor) / maior
   const dif = (lado, k) => { const o = sum[lado === 'D' ? 'E' : 'D'], r = sum[lado]; if (!r || !o || !(Math.max(r[k], o[k]) > 0)) return '—';
     const p = (o[k] - r[k]) / Math.max(r[k], o[k]) * 100; return p > 0.05 ? `<span class="dif ${sum.classe_fraco}"><b>−${fmt(p)}%</b> <small>${fmt(o[k] - r[k])} kgf</small></span>` : p < -0.05 ? '<span class="muted">—</span>' : '<span class="dif verde"><b>0%</b></span>'; };
-  const lin = lado => { const r = sum[lado], m = meds.filter(x => x.lado === lado);
-    return `<tr><td><b>${lado === 'D' ? 'Direito' : 'Esquerdo'}</b></td><td>${m.map(x => fmt(x.pico_kgf)).join(' · ') || '—'}</td><td><b>${fmt(r?.melhor)}</b></td><td>${fmt(r?.media)}</td><td>${peso && r ? fmt(r.melhor / peso, 2) : '—'}</td><td>${dif(lado, 'melhor')}</td></tr>`; };
+  const lin = lado => { const r = sum[lado], m = meds.filter(x => x.lado === lado), nome = lado === 'D' ? 'Direito' : 'Esquerdo';
+    if (!r) return `<div class="lado"><div class="sm"><b>${nome}</b><span class="muted">sem medidas</span></div></div>`;
+    return `<details class="lado"><summary><b>${nome}</b><span class="med"><span class="lg">Média</span><span class="sh">Méd.</span> ${fmt(r.media)} kgf</span>${dif(lado, 'melhor')}<span class="chv">${ico('chev')}</span></summary>
+      <div class="mlist">${m.map((x, i) => `<div><span>Medida ${i + 1}${+x.pico_kgf === r.melhor ? ' <i class="chip verde">melhor</i>' : ''}</span><b>${fmt(x.pico_kgf)} kgf</b></div>`).join('')}${peso ? `<div class="muted"><span>Melhor por kg corporal</span><b>${fmt(r.melhor / peso, 2)} kgf/kg</b></div>` : ''}</div></details>`; };
+  const cvOpts = lado => { const l = meds.filter(x => x.lado === lado); const ok = l.map((x, i) => Array.isArray(x.curva) && x.curva.length > 2 ? i : -1).filter(i => i >= 0);
+    const best = ok.reduce((b, i) => b < 0 || +l[i].pico_kgf > +l[b].pico_kgf ? i : b, -1);
+    return `<option value="">Nenhuma</option>${ok.map(i => `<option value="${i}"${i === best ? ' selected' : ''}>Medida ${i + 1} · ${fmt(l[i].pico_kgf)} kgf</option>`).join('')}`; };
   const fracoTxt = sum.fraco ? `Lado ${sum.fraco === 'D' ? 'direito' : 'esquerdo'} mais fraco` : sum.assimetria != null ? 'Lados equivalentes' : 'Meça os dois lados para calcular';
   const em = (s.resumo || {}).status === 'em_andamento';
   return `<div class="printhead printonly"><img src="brand/FisiOS_Principal_Azul.svg" alt="FisiOS" width="132" height="52" style="margin-bottom:10px"><h1>Relatório de dinamometria</h1><div class="muted">Dinamômetro FisiOS</div></div>
@@ -310,19 +315,38 @@ function resultadoHTML(s) {
     <div class="kpi"><b>${fracoTxt.startsWith('Lado') ? sum.fraco : '—'}</b><span>${fracoTxt}</span></div>
     <div class="kpi"><b>${fmt(sum.D?.melhor)}</b><span>Direito, melhor (kgf)</span></div><div class="kpi"><b>${fmt(sum.E?.melhor)}</b><span>Esquerdo, melhor (kgf)</span></div></div>
   <div class="res"><div class="card">${s.regiao === 'outro' ? '<div class="empty">Protocolo sem imagem de região.</div>' : bodySVG(s.regiao, cls)}${legendHTML()}</div>
-    <div class="stack"><div class="card tblwrap"><table><thead><tr><th>Lado</th><th>Medidas</th><th>Melhor</th><th>Média</th><th>kgf/kg</th><th>Diferença de força</th></tr></thead><tbody>${lin('D')}${lin('E')}</tbody></table>
+    <div class="stack"><div class="card lados">${lin('D')}${lin('E')}
       <p class="muted small" style="margin:10px 0 0">${sum.classe_fraco ? CLASSE_TXT[sum.classe_fraco] + '. ' : ''}1 kgf = ${fmt(G, 2)} N. A diferença mostra quanto o lado mais fraco tem a menos de força que o mais forte. Até 10% é esperado, de 10 a 20% pede atenção e acima de 20% é assimetria alta.</p></div>
-      ${meds.some(m => m.curva) ? `<div class="card"><h3 style="margin-bottom:8px">Curvas de força</h3>${curvesSVG(meds)}</div>` : ''}</div></div>
+      ${meds.some(m => m.curva) ? `<div class="card"><h3 style="margin-bottom:8px">Curvas de força</h3><div class="f2 noprint"><div class="field"><label for="cvD">Direito</label><select id="cvD">${cvOpts('D')}</select></div><div class="field"><label for="cvE">Esquerdo</label><select id="cvE">${cvOpts('E')}</select></div></div><div id="cvBox"></div></div>` : ''}
+      <div id="hist"></div></div></div>
   <div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Observações</h3>
     <textarea id="obs" class="noprint" placeholder="Anotações da avaliação">${esc(s.observacoes || '')}</textarea>
     <p class="printonly">${esc(s.observacoes || '—')}</p></div>
   <p class="printonly muted small">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Valores de força isométrica medidos por célula de carga; interprete junto à avaliação clínica.</p>`;
 }
 
+function ligaResultado(s) {
+  const meds = (s.measurements || []).slice().sort((a, b) => a.ordem - b.ordem);
+  if ($('#cvBox')) {
+    const mostra = () => { const pick = ['D', 'E'].map(l => { const v = $('#cv' + l).value; return v === '' ? null : meds.filter(x => x.lado === l)[+v]; }).filter(Boolean);
+      $('#cvBox').innerHTML = curvesSVG(pick) || '<div class="empty">Escolha uma medida para ver a curva.</div>'; };
+    $('#cvD').onchange = $('#cvE').onchange = mostra; mostra();
+  }
+  // histórico do mesmo paciente e protocolo: só as 8 datas mais recentes, para as barras caberem na tela
+  db.sessions.list().then(all => {
+    const rows = all.filter(x => x.patient_id === s.patient_id && x.protocolo_nome === s.protocolo_nome && x.resumo?.status === 'finalizada' && x.resumo.D && x.resumo.E)
+      .sort((a, b) => a.realizado_em.localeCompare(b.realizado_em)).slice(-8)
+      .map(x => ({ t: x.realizado_em, D: x.resumo.D.melhor, E: x.resumo.E.melhor, ass: x.resumo.assimetria ?? 0, fraco: x.resumo.fraco, classe: x.resumo.classe_fraco || 'verde' }));
+    const box = $('#hist'); if (box && rows.length) box.innerHTML = `<div class="card"><h3 style="margin-bottom:8px">Histórico deste teste</h3>${rows.length < 2 ? '<p class="muted small" style="margin:0 0 8px">Repita o teste em outra data para ver a evolução.</p>' : ''}${histSVG(rows)}</div>`;
+  }).catch(() => {});
+}
+addEventListener('beforeprint', () => document.querySelectorAll('details.lado').forEach(d => { d.open = true; }));
+
 async function sessao(v, id) {
   const s = await db.sessions.get(id);
   const em = (s.resumo || {}).status === 'em_andamento';
   v.innerHTML = `${topo('Resultado', '', `<button class="btn" data-act="pdf">${ico('print')}Gerar PDF</button>${em ? '<button class="btn primary" data-act="cont">Continuar medição</button>' : ''}<button class="btn ghost danger" data-act="del">Excluir</button>`)}${resultadoHTML(s)}`;
+  ligaResultado(s);
   $('#obs').onchange = async e => { await db.sessions.update(id, { observacoes: e.target.value.trim() || null }); toast('Observação salva.'); };
   acoes(v, {
     pdf: () => { const o = $('#obs'); if (o) o.blur(); setTimeout(() => print(), 150); },
@@ -557,6 +581,7 @@ async function finaliza() {
 function passo4(v) {
   const s = wiz.result;
   v.innerHTML = `${topo('Resultado', '', `<button class="btn" data-act="pdf">${ico('print')}Gerar PDF</button><a class="btn" href="#/historico">Histórico</a><button class="btn primary" data-act="nova">Nova dinamometria</button>`)}${resultadoHTML(s)}`;
+  ligaResultado(s);
   $('#obs').onchange = async e => { await db.sessions.update(s.id, { observacoes: e.target.value.trim() || null }); toast('Observação salva.'); };
   acoes(v, {
     pdf: () => { $('#obs')?.blur(); setTimeout(() => print(), 150); },

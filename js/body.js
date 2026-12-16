@@ -39,24 +39,47 @@ export function bodySVG(regiao, cls) {
 
 export function legendHTML() {
   return `<div class="legend">
-    <span><i style="background:${COR.verde}"></i>Lado mais forte</span>
-    <span><i style="background:${COR.amarelo}"></i>Lado mais fraco, diferença de 10 a 20%</span>
-    <span><i style="background:${COR.vermelho}"></i>Lado mais fraco, diferença acima de 20%</span></div>`;
+    <span><i style="background:${COR.verde}"></i>Verde: assimetria até 10%, ou o lado mais forte</span>
+    <span><i style="background:${COR.amarelo}"></i>Amarelo: lado mais fraco, assimetria de 10 a 20%</span>
+    <span><i style="background:${COR.vermelho}"></i>Vermelho: lado mais fraco, assimetria acima de 20%</span></div>`;
 }
 
-// Curvas força x tempo sobrepostas (D e E), alinhadas no início do esforço
+const f1 = v => (+v).toFixed(1).replace('.', ',');
+const eixo = v => v >= 10 || v === 0 ? v.toFixed(0) : f1(v);
+
+// Curvas força x tempo das medidas escolhidas, alinhadas no início do esforço
 export function curvesSVG(meds) {
   const cs = meds.filter(m => Array.isArray(m.curva) && m.curva.length > 2);
   if (!cs.length) return '';
-  const W = 640, H = 240, ml = 44, mb = 28, mt = 10, mr = 10;
+  const W = 420, H = 250, ml = 34, mb = 28, mt = 10, mr = 10;
   let tmax = 1, fmax = 1;
   for (const m of cs) for (const [t, f] of m.curva) { if (t > tmax) tmax = t; if (f > fmax) fmax = f; }
   fmax *= 1.1;
   const X = t => ml + Math.max(0, t + 0.25) / (tmax + 0.25) * (W - ml - mr), Y = f => H - mb - f / fmax * (H - mb - mt);
   let g = '';
-  for (let i = 0; i <= 4; i++) { const v = fmax * i / 4, y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="gl"/><text x="${ml - 6}" y="${y + 4}" text-anchor="end" class="ax">${v.toFixed(0)}</text>`; }
-  for (let i = 0; i <= 5; i++) { const t = tmax * i / 5; g += `<text x="${X(t)}" y="${H - 8}" text-anchor="middle" class="ax">${t.toFixed(1).replace('.', ',')} s</text>`; }
+  for (let i = 0; i <= 4; i++) { const v = fmax * i / 4, y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="gl"/><text x="${ml - 6}" y="${y + 4}" text-anchor="end" class="ax">${eixo(v)}</text>`; }
+  for (let i = 0; i <= 4; i++) { const t = tmax * i / 4; g += `<text x="${Math.min(X(t), W - 14)}" y="${H - 8}" text-anchor="middle" class="ax">${f1(t)} s</text>`; }
   for (const m of cs) g += `<polyline fill="none" class="cv ${m.lado}" points="${m.curva.map(([t, f]) => `${X(t).toFixed(1)},${Y(f).toFixed(1)}`).join(' ')}"/>`;
   return `<svg class="curves" viewBox="0 0 ${W} ${H}" role="img" aria-label="Curvas de força">${g}</svg>
-    <div class="legend"><span><i class="cD"></i>Direito</span><span><i class="cE"></i>Esquerdo</span><span class="muted">kgf × tempo, alinhado no início do esforço</span></div>`;
+    <div class="legend"><span><i class="cD"></i>Direito</span><span><i class="cE"></i>Esquerdo</span><span class="muted">kgf × tempo</span></div>`;
+}
+
+// Histórico: barras D e E por data. rows = [{t, D, E, ass, fraco, classe}] do mais antigo ao mais novo
+const CLARO = '#8fd6a8', TXT = { verde: '#1b6a3d', amarelo: '#6e5100', vermelho: '#9a2222' };
+export function histSVG(rows) {
+  const W = 420, H = 260, ml = 34, mb = 40, mt = 36, mr = 6, n = rows.length;
+  const fmax = Math.max(1, ...rows.flatMap(r => [r.D, r.E])) * 1.1;
+  const Y = v => H - mb - v / fmax * (H - mb - mt), slot = (W - ml - mr) / n, bw = Math.min(26, slot / 2 - 3);
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const v = fmax * i / 4, y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="gl"/><text x="${ml - 6}" y="${y + 4}" text-anchor="end" class="ax">${eixo(v)}</text>`; }
+  rows.forEach((r, i) => {
+    const cx = ml + slot * (i + .5), cor = l => r.fraco === l ? (r.classe === 'verde' ? CLARO : COR[r.classe]) : COR.verde;
+    for (const [l, x, v] of [['D', cx - bw - 1, r.D], ['E', cx + 1, r.E]])
+      g += `<rect x="${x}" y="${Y(v)}" width="${bw}" height="${H - mb - Y(v)}" rx="3" fill="${cor(l)}"/><text x="${x + bw / 2}" y="${Y(v) - 4}" text-anchor="middle" class="ax">${f1(v)}</text><text x="${x + bw / 2}" y="${H - mb + 12}" text-anchor="middle" class="ax">${l}</text>`;
+    g += `<text x="${cx}" y="14" text-anchor="middle" class="ax" style="fill:${TXT[r.classe]};font-weight:700;font-size:13px">${f1(r.ass)}%</text>`
+      + `<text x="${cx}" y="${H - 6}" text-anchor="middle" class="ax">${new Date(r.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</text>`;
+  });
+  return `<svg class="curves" viewBox="0 0 ${W} ${H}" role="img" aria-label="Histórico de força por data">${g}</svg>
+    <div class="legend"><span><i style="background:${COR.verde}"></i>Lado mais forte</span><span><i style="background:${CLARO}"></i>Mais fraco, até 10%</span><span><i style="background:${COR.amarelo}"></i>10 a 20%</span><span><i style="background:${COR.vermelho}"></i>Acima de 20%</span></div>
+    <p class="muted small" style="margin:6px 0 0">Número no topo: assimetria da data. Valores em kgf (melhor medida de cada lado).</p>`;
 }
