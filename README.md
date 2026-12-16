@@ -4,7 +4,7 @@ App web (PWA) para dinamometria com ESP32 + HX711 via Bluetooth: pacientes, prot
 
 - Front: HTML/JS puro, sem build. Hospedado no GitHub Pages (https, exigido pelo Web Bluetooth).
 - Back: Supabase (Postgres + login por e-mail + RLS). Cada usuário só enxerga os próprios dados.
-- Aparelho: `firmware/dinamometro_dual/` (Bluetooth ou Wi-Fi, um por vez; segure BOOT por 3 s para alternar).
+- Aparelho: `firmware/dinamometro_ble/` (somente Bluetooth; Wi-Fi desativado).
 
 ## Publicar
 1. Crie o repositório no GitHub (ex.: `dinamometro-fisios`) e envie estes arquivos.
@@ -19,7 +19,6 @@ App web (PWA) para dinamometria com ESP32 + HX711 via Bluetooth: pacientes, prot
 
 ## Limites
 - Web Bluetooth: Chrome no Android, Mac e Windows. No iPhone/iPad não existe; use "Digitar valor".
-- O app hospedado (https) só fala Bluetooth; o modo Wi-Fi usa a página embutida no ESP32 e não grava no banco.
 - Calibração e tara ficam na memória do ESP32; todas as medições vão direto para o banco.
 - Dados de pacientes são dados de saúde (LGPD): use senhas fortes e só quem precisa deve ter conta.
 - Demo sem login: `?local=1` (grava só no navegador).
