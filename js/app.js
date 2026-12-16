@@ -216,7 +216,7 @@ function dialogProtocolo(p, depois) {
     <div class="field"><label for="d">Descrição / posicionamento</label><textarea id="d" name="descricao">${esc(p?.descricao || '')}</textarea></div>
     <div class="f2"><div class="field"><label for="m">Medidas por lado (1 a 10)</label><input id="m" name="medidas" type="number" inputmode="numeric" min="1" max="10" value="${p?.medidas_por_lado ?? 2}"></div>
     <div class="field"><label for="s">Esforço (segundos)</label><input id="s" name="dur" type="number" inputmode="numeric" min="1" max="60" value="${p?.duracao_s ?? 5}"></div></div>
-    <div class="field"><label for="ds">Descanso entre medidas (segundos)</label><input id="ds" name="desc" type="number" inputmode="numeric" min="0" max="600" value="${p?.descanso_s ?? 30}"></div>`,
+    <div class="field"><label for="ds">Descanso entre medidas (segundos)</label><input id="ds" name="desc" type="number" inputmode="numeric" min="0" max="600" value="${p?.descanso_s ?? 60}"></div>`,
   async d => {
     const nome = d.nome.trim(); if (!nome) throw new Error('Informe o nome do protocolo.');
     const m = parseInt(d.medidas, 10), s = parseInt(d.dur, 10), ds = parseInt(d.desc, 10);
@@ -423,7 +423,7 @@ function passo3(v, head) {
   v.innerHTML = `${head}
   ${wiz.unsaved ? `<div class="banner">Não consegui salvar a última medida (${esc(wiz.unsaved.erro)}). <button class="btn" data-act="retry">Tentar salvar de novo</button></div>` : ''}
   <div class="res"><div class="card live"><div class="row between"><span><i class="dot ${st.connected ? 'on' : ''}"></i> ${st.connected ? 'Dinamômetro conectado' : 'Dinamômetro desconectado'}</span>${st.connected ? '' : '<button class="btn" data-act="con">Conectar</button>'}</div>
-      <div class="atual"><span class="chip ac">${a.lado === 'D' ? 'Direito' : 'Esquerdo'} · medida ${a.ordem} de ${p.medidas_por_lado}</span><span class="muted small">esforço de ${p.duracao_s} s · descanso de ${p.descanso_s} s</span></div>
+      <div class="atual"><span class="chip ac">${a.lado === 'D' ? 'Direito' : 'Esquerdo'} · medida ${a.ordem} de ${p.medidas_por_lado}</span>${wiz.rest ? `<span class="chip" id="rest">Descanso</span><button class="btn ghost" data-act="pulaRest">Pular descanso</button>` : `<span class="muted small">esforço de ${p.duracao_s} s${p.descanso_s ? ' · descanso de ' + p.descanso_s + ' s' : ''}</span>`}</div>
       ${cd ? `<div class="count" role="status" aria-live="assertive">${cd}</div>` : `<div class="big"><span id="liveF">${fmt(st.force)}</span><small>kgf</small></div>`}
       <canvas class="lv" id="liveCv"></canvas>
       <div id="recInfo" class="muted small" role="status">${cd ? 'Prepare-se. A medida começa depois do sinal.' : rec ? 'Aguardando esforço…' : 'Pronto. Toque em Iniciar, espere o sinal e faça força.'}</div><div class="recbar"><i id="recBar"></i></div>
@@ -431,13 +431,14 @@ function passo3(v, head) {
         ${rec ? '<button class="btn danger big" data-act="parar">Parar</button>' : cd ? '<button class="btn danger big" data-act="cancelcd">Cancelar</button>' : `<button class="btn primary big" data-act="iniciar" ${st.connected ? '' : 'disabled'}>Iniciar</button><button class="btn" data-act="manual">Digitar valor</button>`}</div></div>
     <div class="card"><h2 style="margin-bottom:12px">${esc(p.nome)}</h2><div class="slots">${col('D')}${col('E')}</div>
       <div class="row end" style="margin-top:14px"><button class="btn primary" data-act="fim" ${cheio('D') && cheio('E') && !rec && !cd ? '' : 'disabled'}>Finalizar e ver resultado</button></div>
-      <p class="muted small" style="margin:8px 0 0">Cada medida é salva no sistema assim que termina. Toque numa medida para refazer. É preciso ao menos uma medida de cada lado para finalizar.</p></div></div>`;
+      <p class="muted small" style="margin:8px 0 0">Cada medida é salva no sistema assim que termina. Toque em qualquer medida para escolher qual fazer ou refazer, na ordem que quiser. O descanso é opcional. É preciso ao menos uma medida de cada lado para finalizar.</p></div></div>`;
   desenhaLive();
   acoes(v, {
     cancela: cancelaWiz,
     con: async () => { try { await ble.connect(); } catch (e) { toast(e.message, true); } },
     slot: b => { wiz.active = +b.dataset.i; renderWiz(); },
     iniciar: iniciaGravacao,
+    pulaRest: () => { paraDescanso(); renderWiz(); },
     cancelcd: () => { wiz.cd = 0; renderWiz(); },
     parar: () => fimGravacao(!wiz.rec.onset),
     manual: () => formDialog(`Digitar valor (${a.lado}${a.ordem})`, `<div class="field"><label for="mv">Força máxima (kgf)</label><input id="mv" name="v" type="number" inputmode="decimal" step="0.1" min="0.1"></div><p class="muted small">Use quando o dinamômetro não estiver conectado. Fica marcado como valor digitado.</p>`,
@@ -449,6 +450,7 @@ function passo3(v, head) {
 
 async function iniciaGravacao() {
   const w = wiz; if (w.cd) return;
+  paraDescanso();
   try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); } catch (e) { /* sem áudio */ }
   for (let n = 3; n > 0; n--) {
     w.cd = n; renderWiz(); beep(660); await espera(1000);
@@ -484,13 +486,26 @@ async function fimGravacao(cancel) {
   await salvaMedida({ pico_kgf: +a.pico.toFixed(3), tempo_pico_s: +a.tempo_pico_s.toFixed(3), rfd_kgf_s: +a.rfd_kgf_s.toFixed(2), impulso_kgf_s: +a.impulso_kgf_s.toFixed(3), duracao_s: +a.duracao_s.toFixed(3) }, false, curve(data));
 }
 
+// Descanso opcional: só mostra a contagem; Iniciar continua liberado
+function iniciaDescanso() {
+  const w = wiz, s = w.protocol.descanso_s; if (!(s > 0)) return;
+  clearInterval(w.restT); w.rest = performance.now() + s * 1000;
+  w.restT = setInterval(() => {
+    const falta = Math.ceil((w.rest - performance.now()) / 1000);
+    if (wiz !== w || !w.rest || !document.body.classList.contains('foco')) return clearInterval(w.restT);
+    if (falta <= 0) { w.rest = 0; clearInterval(w.restT); beep(880, .25); return renderWiz(); }
+    const el = $('#rest'); if (el) el.textContent = `Descanso ${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, '0')}`;
+  }, 250);
+}
+const paraDescanso = () => { if (wiz) { wiz.rest = 0; clearInterval(wiz.restT); } };
+
 async function salvaMedida(vals, manual, curva) {
   const i = wiz.active, s = wiz.slots[i];
   try {
     if (s.m) { await db.measurements.remove(s.m.id); s.m = null; }
     s.m = await db.measurements.insert({ session_id: wiz.session.id, lado: s.lado, ordem: s.ordem, manual, curva, ...vals });
     toast(`${s.lado}${s.ordem}: ${fmt(vals.pico_kgf)} kgf salvo.`);
-    proxVazio();
+    proxVazio(); if (!manual) iniciaDescanso();
   } catch (e) { wiz.unsaved = { i, vals, manual, curva, erro: e.message }; }
   renderWiz();
 }
