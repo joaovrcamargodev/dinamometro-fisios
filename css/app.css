@@ -250,3 +250,9 @@ body.foco .mbar{display:none}
 @media print{.lado summary .chv{display:none}}
 .lado .sh{display:none}
 @media(max-width:430px){.lado .lg{display:none}.lado .sh{display:inline}.lado summary{gap:6px}}
+
+/* resultado: cabeçalho e KPIs */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.kpi b small{font-size:.5em;font-weight:700;color:var(--mut);letter-spacing:0}
+.btn.danger.primary{background:var(--bad);border-color:var(--bad);color:#fff}
+@media(max-width:600px){.kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:14px}.kpi b{font-size:1.5rem}.kpi span{font-size:.78rem;line-height:1.3;display:block;margin-top:2px}}

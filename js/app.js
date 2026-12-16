@@ -1,6 +1,6 @@
 import { db, auth, LOCAL } from './data.js';
 import * as ble from './ble.js';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G } from './analysis.js';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js';
 import { bodySVG, legendHTML, curvesSVG, histSVG } from './body.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -48,6 +48,19 @@ function toast(msg, erro) {
   const t = document.createElement('div'); t.className = 'toast' + (erro ? ' err' : ''); t.textContent = msg;
   while ($('#toasts').children.length >= 2) $('#toasts').firstChild.remove();
   $('#toasts').appendChild(t); setTimeout(() => t.remove(), erro ? 6000 : 3200);
+}
+
+// Modal de confirmação próprio (o confirm() nativo é bloqueado em alguns navegadores, como o Bluefy)
+function confirma(titulo, texto, rotulo = 'Excluir') {
+  return new Promise(res => {
+    const d = document.createElement('dialog'); let ok = false;
+    d.innerHTML = `<div class="dlg"><h3>${esc(titulo)}</h3><p class="muted" style="margin:0 0 18px">${esc(texto)}</p><div class="row end"><button type="button" class="btn ghost" data-x>Cancelar</button><button type="button" class="btn primary danger" data-ok>${esc(rotulo)}</button></div></div>`;
+    document.body.appendChild(d);
+    d.querySelector('[data-x]').onclick = () => d.close();
+    d.querySelector('[data-ok]').onclick = () => { ok = true; d.close(); };
+    d.addEventListener('close', () => { d.remove(); res(ok); });
+    d.showModal(); d.querySelector('[data-x]').focus();
+  });
 }
 
 function formDialog(title, body, onOk, okLabel = 'Salvar') {
@@ -221,7 +234,7 @@ async function pacientes(v) {
     edit: b => dialogPaciente(get(b), async () => { ps = await db.patients.list(); desenha(); }),
     medir: b => { wiz = { step: 2, patient: get(b) }; location.hash = '#/medir'; },
     del: async b => {
-      if (!confirm('Excluir este paciente e todas as dinamometrias dele? Não dá para desfazer.')) return;
+      if (!await confirma('Excluir paciente?', 'O paciente e todas as dinamometrias dele serão apagados. Não dá para desfazer.')) return;
       await db.patients.remove(b.dataset.id); ps = await db.patients.list(); desenha(); toast('Paciente excluído.');
     },
   });
@@ -271,7 +284,7 @@ async function protocolos(v) {
     edit: b => dialogProtocolo(get(b), recarrega),
     dup: b => dialogProtocolo({ ...get(b), id: null, nome: get(b).nome + ' (cópia)' }, recarrega),
     usar: b => { wiz = { step: 1, preProto: get(b) }; location.hash = '#/medir'; },
-    del: async b => { if (!confirm('Excluir este protocolo? As dinamometrias já feitas continuam no histórico.')) return; await db.protocols.remove(b.dataset.id); await recarrega(); toast('Protocolo excluído.'); },
+    del: async b => { if (!await confirma('Excluir protocolo?', 'As dinamometrias já feitas continuam no histórico.')) return; await db.protocols.remove(b.dataset.id); await recarrega(); toast('Protocolo excluído.'); },
   });
 }
 
@@ -309,11 +322,10 @@ function resultadoHTML(s) {
   return `<div class="printhead printonly"><img src="brand/FisiOS_Principal_Azul.svg" alt="FisiOS" width="132" height="52" style="margin-bottom:10px"><h1>Relatório de dinamometria</h1><div class="muted">Dinamômetro FisiOS</div></div>
   <div class="card"><div class="row between"><div><h2>${esc(s.patients?.nome || 'Paciente')}</h2>
     <div class="muted small">${s.patients?.sexo ? SEXO[s.patients.sexo] + ' · ' : ''}${s.idade != null ? s.idade + ' anos · ' : ''}${peso ? fmt(peso) + ' kg · ' : ''}${dt(s.realizado_em)}</div>
-    <div style="margin-top:6px"><span class="chip ac">${esc(s.protocolo_nome)}</span> <span class="chip">${s.medidas_por_lado} medidas por lado</span></div></div>
-    ${em ? '<span class="chip ac">Em andamento</span>' : '<span class="chip verde">Salvo no sistema</span>'}</div></div>
-  <div class="kpis" style="margin:14px 0"><div class="kpi ${sum.classe_fraco || ''}"><b>${sum.assimetria == null ? '—' : fmt(sum.assimetria) + '%'}</b><span>Assimetria (melhor de cada lado)</span></div>
-    <div class="kpi"><b>${fracoTxt.startsWith('Lado') ? sum.fraco : '—'}</b><span>${fracoTxt}</span></div>
-    <div class="kpi"><b>${fmt(sum.D?.melhor)}</b><span>Direito, melhor (kgf)</span></div><div class="kpi"><b>${fmt(sum.E?.melhor)}</b><span>Esquerdo, melhor (kgf)</span></div></div>
+    <div class="chips"><span class="chip ac">${esc(s.protocolo_nome)}</span><span class="chip">${s.medidas_por_lado} medidas por lado</span>${em ? '<span class="chip ac">Em andamento</span>' : '<span class="chip verde">Salvo no sistema</span>'}</div></div></div></div>
+  <div class="kpis" style="margin:14px 0"><div class="kpi ${sum.classe_fraco || ''}"><b>${sum.assimetria == null ? '—' : fmt(sum.assimetria) + '%'}</b><span>Assimetria entre os lados</span></div>
+    <div class="kpi"><b>${sum.fraco ? (sum.fraco === 'D' ? 'Direito' : 'Esquerdo') : '—'}</b><span>${sum.fraco ? 'Lado mais fraco' : fracoTxt}</span></div>
+    <div class="kpi"><b>${fmt(sum.D?.melhor)}<small> kgf</small></b><span>Direito, melhor medida</span></div><div class="kpi"><b>${fmt(sum.E?.melhor)}<small> kgf</small></b><span>Esquerdo, melhor medida</span></div></div>
   <div class="res"><div class="card">${s.regiao === 'outro' ? '<div class="empty">Protocolo sem imagem de região.</div>' : bodySVG(s.regiao, cls)}${legendHTML()}</div>
     <div class="stack"><div class="card lados">${lin('D')}${lin('E')}
       <p class="muted small" style="margin:10px 0 0">${sum.classe_fraco ? CLASSE_TXT[sum.classe_fraco] + '. ' : ''}1 kgf = ${fmt(G, 2)} N. A diferença mostra quanto o lado mais fraco tem a menos de força que o mais forte. Até 10% é esperado, de 10 a 20% pede atenção e acima de 20% é assimetria alta.</p></div>
@@ -334,10 +346,18 @@ function ligaResultado(s) {
   }
   // histórico do mesmo paciente e protocolo: só as 8 datas mais recentes, para as barras caberem na tela
   db.sessions.list().then(all => {
-    const rows = all.filter(x => x.patient_id === s.patient_id && x.protocolo_nome === s.protocolo_nome && x.resumo?.status === 'finalizada' && x.resumo.D && x.resumo.E)
-      .sort((a, b) => a.realizado_em.localeCompare(b.realizado_em)).slice(-8)
-      .map(x => ({ t: x.realizado_em, D: x.resumo.D.melhor, E: x.resumo.E.melhor, ass: x.resumo.assimetria ?? 0, fraco: x.resumo.fraco, classe: x.resumo.classe_fraco || 'verde' }));
-    const box = $('#hist'); if (box && rows.length) box.innerHTML = `<div class="card"><h3 style="margin-bottom:8px">Histórico deste teste</h3>${rows.length < 2 ? '<p class="muted small" style="margin:0 0 8px">Repita o teste em outra data para ver a evolução.</p>' : ''}${histSVG(rows)}</div>`;
+    // por dia e grupo muscular: maior medida de cada lado entre todas as dinamometrias do dia
+    const dias = new Map();
+    for (const x of all) {
+      if (x.patient_id !== s.patient_id || x.regiao !== s.regiao || x.resumo?.status !== 'finalizada') continue;
+      const k = new Date(x.realizado_em).toLocaleDateString('en-CA'), d = dias.get(k) || { t: x.realizado_em, D: 0, E: 0 };
+      d.D = Math.max(d.D, x.resumo.D?.melhor || 0); d.E = Math.max(d.E, x.resumo.E?.melhor || 0); if (x.realizado_em > d.t) d.t = x.realizado_em; dias.set(k, d);
+    }
+    const rows = [...dias.values()].filter(d => d.D > 0 && d.E > 0).sort((a, b) => a.t.localeCompare(b.t)).slice(-8).map(d => {
+      const hi = Math.max(d.D, d.E), ass = (hi - Math.min(d.D, d.E)) / hi * 100;
+      return { ...d, ass, fraco: d.D === d.E ? null : d.D < d.E ? 'D' : 'E', classe: classify(ass) };
+    });
+    const box = $('#hist'); if (box && rows.length) box.innerHTML = `<div class="card"><h3 style="margin-bottom:8px">Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h3>${rows.length < 2 ? '<p class="muted small" style="margin:0 0 8px">Repita o teste em outra data para ver a evolução.</p>' : ''}${histSVG(rows)}</div>`;
   }).catch(() => {});
 }
 addEventListener('beforeprint', () => document.querySelectorAll('details.lado').forEach(d => { d.open = true; }));
@@ -350,7 +370,7 @@ async function sessao(v, id) {
   $('#obs').onchange = async e => { await db.sessions.update(id, { observacoes: e.target.value.trim() || null }); toast('Observação salva.'); };
   acoes(v, {
     pdf: () => { const o = $('#obs'); if (o) o.blur(); setTimeout(() => print(), 150); },
-    del: async () => { if (!confirm('Excluir esta dinamometria? Não dá para desfazer.')) return; await db.sessions.remove(id); toast('Dinamometria excluída.'); location.hash = '#/historico'; },
+    del: async () => { if (!await confirma('Excluir dinamometria?', 'Esta dinamometria e todas as medidas dela serão apagadas. Não dá para desfazer.')) return; await db.sessions.remove(id); toast('Dinamometria excluída.'); location.hash = '#/historico'; },
     cont: () => { wiz = { step: 3, patient: { id: s.patient_id, nome: s.patients?.nome, idade: s.idade, peso_kg: s.peso_kg }, protocol: { id: s.protocol_id, nome: s.protocolo_nome, regiao: s.regiao, medidas_por_lado: s.medidas_por_lado, duracao_s: s.resumo?.duracao_s || 5 }, session: s, slots: slotsDe(s.medidas_por_lado, s.measurements), active: 0 }; proxVazio(); location.hash = '#/medir'; },
   });
 }
@@ -491,12 +511,12 @@ function passo3(v, head) {
     cancela: cancelaWiz,
     con: async () => { try { await ble.connect(); } catch (e) { toast(e.message, true); } },
     slot: b => { wiz.active = +b.dataset.i; renderWiz(); },
-    iniciar: iniciaGravacao,
+    iniciar: async () => { if (a.m && !await confirma(`Refazer ${a.lado}${a.ordem}?`, `A medida atual (${fmt(a.m.pico_kgf)} kgf) será substituída pela nova.`, 'Refazer')) return; iniciaGravacao(); },
     pulaRest: () => { paraDescanso(); renderWiz(); },
     cancelcd: () => { wiz.cd = 0; renderWiz(); },
     parar: () => fimGravacao(!wiz.rec.onset),
-    manual: () => formDialog(`Digitar valor (${a.lado}${a.ordem})`, `<div class="field"><label for="mv">Força máxima (kgf)</label><input id="mv" name="v" type="number" inputmode="decimal" step="0.1" min="0.1"></div><p class="muted small">Use quando o dinamômetro não estiver conectado. Fica marcado como valor digitado.</p>`,
-      async d => { const x = parseFloat(String(d.v).replace(',', '.')); if (!(x > 0)) throw new Error('Informe um valor maior que zero.'); await salvaMedida({ pico_kgf: x }, true, null); }),
+    manual: async () => { if (a.m && !await confirma(`Substituir ${a.lado}${a.ordem}?`, `A medida atual (${fmt(a.m.pico_kgf)} kgf) será substituída pelo valor digitado.`, 'Substituir')) return; formDialog(`Digitar valor (${a.lado}${a.ordem})`, `<div class="field"><label for="mv">Força máxima (kgf)</label><input id="mv" name="v" type="number" inputmode="decimal" step="0.1" min="0.1"></div><p class="muted small">Use quando o dinamômetro não estiver conectado. Fica marcado como valor digitado.</p>`,
+      async d => { const x = parseFloat(String(d.v).replace(',', '.')); if (!(x > 0)) throw new Error('Informe um valor maior que zero.'); await salvaMedida({ pico_kgf: x }, true, null); }); },
     retry: async () => { const u = wiz.unsaved; wiz.unsaved = null; wiz.active = u.i; await salvaMedida(u.vals, u.manual, u.curva); },
     fim: finaliza,
   });
