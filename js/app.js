@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261217k';
-import * as ble from './ble.js?v=20261217k';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217k';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217k';
+import { db, auth, LOCAL } from './data.js?v=20261217n';
+import * as ble from './ble.js?v=20261217n';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217n';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217n';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,6 +44,7 @@ const IC = {
   list: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
   dev: '<rect x="3" y="8" width="18" height="8" rx="3"/><path d="M7 12h2M12 12h5"/>',
   cog: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   out: '<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -210,17 +211,23 @@ async function perfil(v, id) {
   const p = ps.find(x => x.id === id); if (!p) { location.hash = '#/pacientes'; return; }
   const ss = todas.filter(s => s.patient_id === id);
   const lin = s => { const r = s.resumo || {}, k = x => r[x] ? fmt(r[x].melhor) : '—';
-    return `<a class="item" href="#/sessao/${s.id}"><div><div class="t">${esc(s.protocolo_nome)}</div><div class="s">${dt(s.realizado_em)}${r.status === 'em_andamento' ? '' : ` · D ${k('D')} · E ${k('E')} kgf`}</div></div>${chipAssim(s)}</a>`; };
+    return `<div class="item"><div><div class="t">${esc(REGIOES[s.regiao] || s.protocolo_nome)}</div><div class="s">${new Date(s.realizado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${r.status === 'em_andamento' ? '' : ` · D ${k('D')} · E ${k('E')} kgf`}</div></div><div class="acts">${chipAssim(s)}<a class="btn ghost ico" href="#/sessao/${s.id}" aria-label="Ver esta medida">${ico('eye')}</a></div></div>`; };
+  const dias = new Map();
+  for (const x of ss) { const k = new Date(x.realizado_em).toLocaleDateString('en-CA'); (dias.get(k) || dias.set(k, []).get(k)).push(x); }
+  const histDias = [...dias].map(([k, l], i) => `<details class="dia" ${i === 0 ? 'open' : ''}><summary><b>${new Date(k + 'T12:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}</b><span class="muted small">${l.length} dinamometria${l.length === 1 ? '' : 's'}</span></summary><div class="list">${l.map(lin).join('')}</div></details>`).join('');
   v.innerHTML = `${topo(esc(p.nome), [p.sexo && SEXO[p.sexo], p.idade != null && p.idade + ' anos', p.peso_kg != null && fmt(p.peso_kg) + ' kg'].filter(Boolean).join(' · ') || 'Dados não informados',
-    `<button class="btn" data-act="edit">Editar</button><button class="btn primary" data-act="medir">${ico('bolt')}Medir</button>`)}
+    `<button class="btn" data-act="edit">Editar</button><button class="btn" data-act="pdfp">${ico('print')}PDF</button><button class="btn primary" data-act="medir">${ico('bolt')}Medir</button>`)}
     <div class="kpis" style="margin-bottom:14px"><div class="kpi"><b>${ss.length}</b><span>Dinamometria${ss.length === 1 ? '' : 's'}</span></div><div class="kpi"><b>${ss[0] ? dt(ss[0].realizado_em).split(',')[0] : '—'}</b><span>Última avaliação</span></div></div>
     ${p.observacoes ? `<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Observações</h3><p style="margin:0">${esc(p.observacoes)}</p></div>` : ''}
     <div id="evo"></div>
-    <div class="card"><h2 style="margin-bottom:12px">Histórico de dinamometrias</h2><div class="list">${ss.map(lin).join('') || '<div class="empty">Nenhuma dinamometria deste paciente ainda.</div>'}</div></div>`;
-  for (const rg of [...new Set(ss.filter(x => x.resumo?.status === 'finalizada').map(x => x.regiao))]) {
-    histRows({ patient_id: id, regiao: rg }).then(rows => { rows = rows.slice(-MAX_EVO); if (rows.length && $('#evo')) $('#evo').insertAdjacentHTML('beforeend', `<div class="card" style="margin-bottom:14px"><h2 style="margin-bottom:8px">Evolução: ${esc(REGIOES[rg] || rg)}</h2>${histSVG(rows)}</div>`); });
+    <div class="card"><h2 style="margin-bottom:12px">Histórico de dinamometrias</h2><div class="list">${histDias || '<div class="empty">Nenhuma dinamometria deste paciente ainda.</div>'}</div></div>`;
+  const grupos = [...new Set(ss.filter(x => x.resumo?.status === 'finalizada').map(x => x.regiao))];
+  if (grupos.length) {
+    const evo = rg => histRows({ patient_id: id, regiao: rg }).then(rows => { rows = rows.slice(-MAX_EVO); if ($('#evoG')) $('#evoG').innerHTML = rows.length ? histSVG(rows) : '<div class="empty">Sem dinamometria finalizada neste grupo.</div>'; });
+    $('#evo').innerHTML = `<div class="card" style="margin-bottom:14px"><div class="row between" style="margin-bottom:8px;gap:10px"><h2>Evolução</h2><select id="evoSel" aria-label="Grupo muscular">${grupos.map(g => `<option value="${g}">${esc(REGIOES[g] || g)}</option>`).join('')}</select></div><div id="evoG"></div></div>`;
+    $('#evoSel').onchange = e => evo(e.target.value); evo(grupos[0]);
   }
-  acoes(v, { edit: () => dialogPaciente(p, () => perfil(v, id)), medir: () => { wiz = { step: 2, patient: p }; location.hash = '#/medir'; } });
+  acoes(v, { edit: () => dialogPaciente(p, () => perfil(v, id)), pdfp: () => imprimePaciente(p, ss), medir: () => { wiz = { step: 2, patient: p }; location.hash = '#/medir'; } });
 }
 
 async function pacientes(v) {
@@ -375,41 +382,75 @@ async function histRows(s) {
   return rows;
 }
 const MAX_EVO = 8;
+document.addEventListener('click', e => { document.querySelectorAll('.menu[open]').forEach(m => { if (!m.contains(e.target)) m.removeAttribute('open'); }); });
 document.addEventListener('click', e => { const g = e.target.closest?.('[data-sid]'); if (g) location.hash = '#/sessao/' + g.dataset.sid; });
 
-// Modal do PDF: escolhe quais dinamometrias entram no gráfico de evolução (a atual sempre entra)
+// Modal do PDF de uma medida: o histórico é opcional; se ligado, escolhe quais dinamometrias entram (a atual sempre entra)
 function escolheEvolucao(rows, atualId) {
-  if (rows.length < 2) return Promise.resolve(rows);
+  if (rows.length < 2) return Promise.resolve([]);
   return new Promise(res => {
     const d = document.createElement('dialog'); let out = null;
-    let marc = new Set(rows.slice(-MAX_EVO).map(r => r.id)); marc.add(atualId);
+    const marc = new Set(rows.slice(-MAX_EVO).map(r => r.id)); marc.add(atualId);
     const dt = r => new Date(r.t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    d.innerHTML = `<div class="dlg"><h3>Medidas no gráfico de evolução</h3><p class="muted small" style="margin:0 0 12px">Escolha até ${MAX_EVO} dinamometrias. A deste relatório sempre entra.</p><div class="pick">${rows.slice().reverse().map(r => `<label class="item"><input type="checkbox" value="${r.id}" ${marc.has(r.id) ? 'checked' : ''} ${r.id === atualId ? 'disabled' : ''}><span>${dt(r)}<br><small class="muted">D ${fmt(r.D)} · E ${fmt(r.E)} kgf · ${fmt(r.ass)}%</small></span></label>`).join('')}</div><div class="row end" style="margin-top:16px"><button type="button" class="btn ghost" data-x>Cancelar</button><button type="button" class="btn primary" data-ok>Gerar PDF</button></div></div>`;
+    d.innerHTML = `<div class="dlg"><h3>Gerar PDF</h3><label class="sw"><input type="checkbox" id="comHist"><span>Incluir histórico de medidas anteriores</span></label><div id="pickBox" hidden><p class="muted small" style="margin:0 0 10px">Escolha até ${MAX_EVO}. A deste relatório sempre entra.</p><div class="pick">${rows.slice().reverse().map(r => `<label class="item"><input type="checkbox" value="${r.id}" ${marc.has(r.id) ? 'checked' : ''} ${r.id === atualId ? 'disabled' : ''}><span>${dt(r)}<br><small class="muted">D ${fmt(r.D)} · E ${fmt(r.E)} kgf · ${fmt(r.ass)}%</small></span></label>`).join('')}</div></div><div class="row end" style="margin-top:16px"><button type="button" class="btn ghost" data-x>Cancelar</button><button type="button" class="btn primary" data-ok>Gerar PDF</button></div></div>`;
     document.body.appendChild(d);
-    d.querySelectorAll('input').forEach(i => i.onchange = () => {
-      const n = d.querySelectorAll('input:checked').length;
-      if (n > MAX_EVO) { i.checked = false; toast(`No máximo ${MAX_EVO} medidas`); }
+    const com = d.querySelector('#comHist'); com.onchange = () => { d.querySelector('#pickBox').hidden = !com.checked; };
+    d.querySelectorAll('.pick input').forEach(i => i.onchange = () => {
+      if (d.querySelectorAll('.pick input:checked').length > MAX_EVO) { i.checked = false; toast(`No máximo ${MAX_EVO} medidas`); }
     });
     d.querySelector('[data-x]').onclick = () => d.close();
-    d.querySelector('[data-ok]').onclick = () => { const ids = new Set([...d.querySelectorAll('input:checked')].map(i => i.value)); ids.add(atualId); out = rows.filter(r => ids.has(r.id)); d.close(); };
+    d.querySelector('[data-ok]').onclick = () => {
+      const ids = new Set([...d.querySelectorAll('.pick input:checked')].map(i => i.value)); ids.add(atualId);
+      out = com.checked ? rows.filter(r => ids.has(r.id)) : []; d.close();
+    };
+    d.addEventListener('close', () => { d.remove(); res(out); });
+    d.showModal();
+  });
+}
+
+// Modal do PDF do paciente: escolhe os dias e, dentro de cada dia, as medidas de cada grupo muscular
+function escolheDias(ss) {
+  const fin = ss.filter(x => x.resumo?.status === 'finalizada').sort((a, b) => b.realizado_em.localeCompare(a.realizado_em));
+  if (!fin.length) { toast('Este paciente ainda não tem dinamometria finalizada.', true); return Promise.resolve(null); }
+  const dias = new Map();
+  for (const x of fin) { const k = new Date(x.realizado_em).toLocaleDateString('en-CA'); (dias.get(k) || dias.set(k, []).get(k)).push(x); }
+  const novos = new Set([...dias.values()][0].filter((x, i, l) => l.findIndex(y => y.regiao === x.regiao) === i).map(x => x.id)); // mais recente de cada grupo no último dia
+  return new Promise(res => {
+    const d = document.createElement('dialog'); let out = null;
+    d.innerHTML = `<div class="dlg"><h3>Relatório do paciente</h3><p class="muted small" style="margin:0 0 10px">Marque os dias. Se houver mais de uma medida do mesmo grupo muscular no dia, escolha quais entram.</p><div class="pick">${[...dias].map(([k, l]) => `<div class="pdia"><label class="item pdh"><input type="checkbox" data-dia="${k}" ${l.some(x => novos.has(x.id)) ? 'checked' : ''}><b>${new Date(k + 'T12:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}</b></label>${l.map(x => `<label class="item sub"><input type="checkbox" value="${x.id}" data-d="${k}" ${novos.has(x.id) ? 'checked' : ''}><span>${esc(REGIOES[x.regiao] || x.regiao)} · ${new Date(x.realizado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}<br><small class="muted">D ${fmt(x.resumo.D?.melhor)} · E ${fmt(x.resumo.E?.melhor)} kgf · ${x.resumo.assimetria == null ? '—' : fmt(x.resumo.assimetria) + '%'}</small></span></label>`).join('')}</div>`).join('')}</div><div class="row end" style="margin-top:16px"><button type="button" class="btn ghost" data-x>Cancelar</button><button type="button" class="btn primary" data-ok>Gerar PDF</button></div></div>`;
+    document.body.appendChild(d);
+    const box = k => [...d.querySelectorAll(`input[data-d="${k}"]`)];
+    d.querySelectorAll('input[data-dia]').forEach(h => h.onchange = () => {
+      const l = box(h.dataset.dia);
+      if (!h.checked) l.forEach(i => i.checked = false);
+      else l.forEach((i, n) => { i.checked = !l.slice(0, n).some(o => o.closest('.sub').dataset.rg === i.closest('.sub').dataset.rg); });
+    });
+    d.querySelectorAll('input[data-d]').forEach(i => { i.closest('.sub').dataset.rg = fin.find(x => x.id === i.value).regiao;
+      i.onchange = () => { d.querySelector(`input[data-dia="${i.dataset.d}"]`).checked = box(i.dataset.d).some(o => o.checked); }; });
+    d.querySelector('[data-x]').onclick = () => d.close();
+    d.querySelector('[data-ok]').onclick = () => {
+      const ids = new Set([...d.querySelectorAll('input[data-d]:checked')].map(i => i.value));
+      if (!ids.size) { toast('Marque ao menos uma medida.', true); return; }
+      out = fin.filter(x => ids.has(x.id)).reverse(); d.close();
+    };
     d.addEventListener('close', () => { d.remove(); res(out); });
     d.showModal();
   });
 }
 
 /* ---------- relatório em PDF (impressão) ---------- */
-function relatorioHTML(s, rows) {
+function relatorioHTML(s, rows, inner = false) {
   const meds = (s.measurements || []).slice().sort((a, b) => a.ordem - b.ordem), sum = summarize(meds), cls = { D: sum.D?.classe, E: sum.E?.classe };
   const peso = s.peso_kg ? +s.peso_kg : null, n = s.medidas_por_lado || 1, nome = s.patients?.nome || 'Paciente';
   const lado = l => l === 'D' ? 'Direito' : 'Esquerdo';
   const linha = l => { const r = sum[l], m = meds.filter(x => x.lado === l);
     return `<tr><td><b>${lado(l)}</b></td>${Array.from({ length: n }, (_, i) => `<td>${m[i] ? fmt(m[i].pico_kgf) : '—'}</td>`).join('')}<td><b>${fmt(r?.melhor)}</b></td><td>${fmt(r?.media)}</td><td>${peso && r ? fmt(r.melhor / peso, 2) : '—'}</td><td>${difDe(sum, l, 'melhor')}</td></tr>`; };
   const melhorCurva = l => meds.filter(x => x.lado === l && Array.isArray(x.curva) && x.curva.length > 2).sort((a, b) => b.pico_kgf - a.pico_kgf)[0];
-  const curvas = curvesSVG([melhorCurva('D'), melhorCurva('E')].filter(Boolean), { W: 360, H: 235, rotulos: true });
+  const curvas = curvesSVG([melhorCurva('D'), melhorCurva('E')].filter(Boolean), rows.length ? { W: 360, H: 235, rotulos: true } : { W: 760, H: 210, rotulos: true });
   const dia = new Date(s.realizado_em).toLocaleDateString('pt-BR', { dateStyle: 'long' });
   const fraco = sum.classe_fraco === 'verde' ? 'Equilibrado' : sum.fraco ? lado(sum.fraco) : sum.assimetria != null ? 'Lados equivalentes' : '—';
   const obs = (s.observacoes || '').trim();
-  return `<section class="report" id="relatorio">
+  const corpo = `
   <header class="rp-head"><img src="brand/FisiOS_Principal_Azul.svg" alt="FisiOS" width="120" height="47"><div><b>Relatório de dinamometria</b><span>Dinamômetro FisiOS</span></div></header>
   <div class="rp-pac"><div><h1>${esc(nome)}</h1><p>${[s.patients?.sexo && SEXO[s.patients.sexo], s.idade != null && s.idade + ' anos', peso && fmt(peso) + ' kg'].filter(Boolean).join(' · ') || 'Dados do paciente não informados'}</p></div>
     <dl><div><dt>Data da avaliação</dt><dd>${dia}</dd></div><div><dt>Protocolo</dt><dd>${esc(s.protocolo_nome)}</dd></div><div><dt>Medidas por lado</dt><dd>${n}</dd></div></dl></div>
@@ -425,11 +466,11 @@ function relatorioHTML(s, rows) {
   <div class="rp-graf">${curvas ? `<div class="rp-sec"><h2>Curvas de força</h2>${curvas}<p class="rp-nota">Melhor medida de cada lado. Pontos a cada 0,5 s, em kgf.</p></div>` : ''}
   ${rows.length ? `<div class="rp-sec"><h2>Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h2>${histSVG(rows, 520)}</div>` : ''}</div>
   ${rows.length > 1 ? `<table class="rp-tab rp-hist"><tbody><tr><th>Data</th>${rows.map(d => `<th>${new Date(d.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}</th>`).join('')}</tr><tr><th>Direito (kgf)</th>${rows.map(d => `<td>${fmt(d.D)}</td>`).join('')}</tr><tr><th>Esquerdo (kgf)</th>${rows.map(d => `<td>${fmt(d.E)}</td>`).join('')}</tr><tr><th>Assimetria</th>${rows.map(d => `<td><span class="chip ${d.classe}">${fmt(d.ass)}%</span></td>`).join('')}</tr></tbody></table>` : ''}
-  <footer class="rp-foot">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Força isométrica por célula de carga; interprete junto à avaliação clínica.</footer>
-</section>`;
+  <footer class="rp-foot">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Força isométrica por célula de carga; interprete junto à avaliação clínica.</footer>`;
+  return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261217k';
+const VERSAO = '20261217n';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -441,13 +482,28 @@ function inlineSvg(raiz) {
 // Baixa o relatório como PDF direto (sem abrir a janela de impressão). Se não der, cai na impressão.
 async function imprime(s) {
   const o = $('#obs'); if (o) { o.blur(); s = { ...s, observacoes: o.value }; }
-  let rows = await histRows(s).catch(() => []);
-  rows = await escolheEvolucao(rows, s.id); if (!rows) return;
+  const rows = await escolheEvolucao(await histRows(s).catch(() => []), s.id); if (!rows) return;
+  const data = new Date(s.realizado_em).toLocaleDateString('pt-BR').replaceAll('/', '-');
+  return baixaPDF(relatorioHTML(s, rows), `Dinamometria ${s.patients?.nome || 'paciente'} ${data}`);
+}
+
+// Relatório do paciente: uma página por medida escolhida (dias e grupos musculares), sem histórico
+async function imprimePaciente(p, ss) {
+  const sel = await escolheDias(ss); if (!sel) return;
+  toast('Gerando o PDF...');
+  const completas = await Promise.all(sel.map(x => db.sessions.get(x.id))), paginas = [];
+  for (const x of completas) {
+    paginas.push(relatorioHTML(x, [], true));
+  }
+  const hoje = new Date().toLocaleDateString('pt-BR').replaceAll('/', '-');
+  return baixaPDF(`<section class="report" id="relatorio">${paginas.join('')}</section>`, `Relatório ${p.nome} ${hoje}`);
+}
+
+async function baixaPDF(html, arquivo) {
   document.getElementById('relwrap')?.remove(); document.getElementById('relatorio')?.remove();
   const w = document.createElement('div'); w.id = 'relwrap'; w.style.cssText = 'position:fixed;left:-10000px;top:0';
-  w.innerHTML = relatorioHTML(s, rows); document.body.appendChild(w);
-  const el = w.firstElementChild, data = new Date(s.realizado_em).toLocaleDateString('pt-BR').replaceAll('/', '-');
-  const arquivo = `Dinamometria ${s.patients?.nome || 'paciente'} ${data}`.replace(/[^\p{L}\p{N} ._-]/gu, '').trim();
+  w.innerHTML = html; document.body.appendChild(w);
+  const el = w.firstElementChild; arquivo = arquivo.replace(/[^\p{L}\p{N} ._-]/gu, '').trim();
   toast('Gerando o PDF...');
   try {
     el.classList.add('cap'); await document.fonts.ready;
@@ -738,13 +794,13 @@ async function finaliza() {
 
 function passo4(v) {
   const s = wiz.result;
-  v.innerHTML = `${topo('Resultado', '', `<button class="btn" data-act="pdf">${ico('print')}Gerar PDF</button><a class="btn" href="#/historico">Histórico</a><button class="btn primary" data-act="nova">Nova dinamometria</button>`)}${resultadoHTML(s)}`;
+  v.innerHTML = `${topo('Resultado', '', `<button class="btn" data-act="pdf">${ico('print')}Gerar PDF</button><a class="btn" href="#/historico">Histórico</a><button class="btn primary" data-act="nova">Medir outro grupo</button>`)}${resultadoHTML(s)}`;
   ligaResultado(s);
   $('#obs').onchange = async e => { await db.sessions.update(s.id, { observacoes: e.target.value.trim() || null }); toast('Observação salva.'); };
   acoes(v, {
     pdf: () => imprime(s),
     delm: async b => { const n = await excluiMedida(s, b.dataset.id); if (n) { wiz.result = n; passo4(v); } },
-    nova: () => { wiz = null; location.hash = '#/medir'; rota(); },
+    nova: async () => { const p = (await db.patients.list()).find(x => x.id === s.patient_id); wiz = p ? { step: 2, patient: p } : null; location.hash = '#/medir'; rota(); },
   });
 }
 

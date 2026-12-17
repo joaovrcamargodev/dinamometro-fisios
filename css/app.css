@@ -345,3 +345,15 @@ svg.curves .pv2{font-size:9.5px}
 .rp-fig svg.body{width:78%!important}
 .rp-hist th,.rp-hist td{padding:2px 4px}.rp-foot{margin-top:6px;padding-top:5px}
 .rp-tab td,.rp-tab th{padding-top:5px;padding-bottom:5px}
+
+.rp-page{break-after:page;page-break-after:always}.rp-page:last-child{break-after:auto;page-break-after:auto}
+.rp-graf:has(>.rp-sec:only-child){grid-template-columns:1fr}
+.pdia{display:grid;gap:6px;margin-bottom:6px}.pdh{background:var(--ceu)!important}.pick .sub{margin-left:18px}
+
+@media (max-width:767px){.menu[open]>div{position:fixed;left:16px;right:16px;top:auto;bottom:calc(92px + env(safe-area-inset-bottom));z-index:60}.menu[open]>div .btn{width:100%;justify-content:center;padding:14px}}
+#evoSel{width:auto;max-width:60%}
+
+.dia{border:1px solid var(--line);border-radius:14px;margin-bottom:10px;background:#f5f8fe}
+.dia>summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;cursor:pointer;list-style:none}.dia>summary::-webkit-details-marker{display:none}
+.dia>summary::after{content:'';width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin-left:8px;flex:none}.dia[open]>summary::after{transform:rotate(-135deg)}
+.dia>summary b{flex:1}.dia .list{padding:0 10px 10px}.dia .item .acts{display:flex;align-items:center;gap:8px}
