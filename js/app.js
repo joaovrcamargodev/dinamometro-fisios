@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261216e';
-import * as ble from './ble.js?v=20261216e';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261216e';
-import { bodySVG, legendHTML, curvesSVG, histSVG } from './body.js?v=20261216e';
+import { db, auth, LOCAL } from './data.js?v=20261216f';
+import * as ble from './ble.js?v=20261216f';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261216f';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261216f';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -349,7 +349,7 @@ function ligaResultado(s) {
   const meds = (s.measurements || []).slice().sort((a, b) => a.ordem - b.ordem);
   if ($('#cvBox')) {
     const mostra = () => { const pick = ['D', 'E'].map(l => { const v = $('#cv' + l).value; return v === '' ? null : meds.filter(x => x.lado === l)[+v]; }).filter(Boolean);
-      $('#cvBox').innerHTML = curvesSVG(pick) || '<div class="empty">Escolha uma medida para ver a curva.</div>'; };
+      $('#cvBox').innerHTML = curvesSVG(pick) || '<div class="empty">Escolha uma medida para ver a curva.</div>'; ligaCurvas($('#cvBox')); };
     $('#cvD').onchange = $('#cvE').onchange = mostra; mostra();
   }
   histRows(s).then(rows => {
@@ -404,7 +404,7 @@ function relatorioHTML(s, rows) {
 </section>`;
 }
 
-const VERSAO = '20261216e';
+const VERSAO = '20261216f';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {

@@ -1,4 +1,4 @@
-import { ANT, POST } from './bodydata.js?v=20261216e';
+import { ANT, POST } from './bodydata.js?v=20261216f';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
@@ -48,6 +48,43 @@ const f1 = v => (+v).toFixed(1).replace('.', ',');
 const eixo = (v, m) => m >= 10 ? v.toFixed(0) : f1(v);
 
 // Curvas força x tempo das medidas escolhidas, alinhadas no início do esforço
+const GEO = new Map(); let cvSeq = 0;
+const NS = 'http://www.w3.org/2000/svg';
+const valorEm = (curva, t) => {
+  if (t < curva[0][0] || t > curva[curva.length - 1][0]) return null;
+  for (let i = 1; i < curva.length; i++) if (curva[i][0] >= t) { const [t0, f0] = curva[i - 1], [t1, f1_] = curva[i]; return t1 === t0 ? f1_ : f0 + (f1_ - f0) * (t - t0) / (t1 - t0); }
+  return curva[curva.length - 1][1];
+};
+// Dedo ou mouse sobre o gráfico: mostra a força a cada meio segundo
+export function ligaCurvas(box) {
+  const svg = box.querySelector('svg.curves'); const G = svg && GEO.get(+svg.dataset.cv); if (!G) return;
+  const { cs, W, H, ml, mr, mt, mb, tmax, X, Y } = G, el = (n, at) => { const e = document.createElementNS(NS, n); for (const k in at) e.setAttribute(k, at[k]); return e; };
+  const tip = el('g', { class: 'tip', visibility: 'hidden', 'pointer-events': 'none' });
+  const linha = el('line', { y1: mt, y2: H - mb, class: 'tl' }), cx = el('rect', { rx: 6, class: 'tb' });
+  const txt = [el('text', { class: 'tt' }), ...cs.map(() => el('text', { class: 'tt' }))];
+  const pts = cs.map(m => el('circle', { r: 4.5, class: 'dt ' + m.lado }));
+  tip.append(linha, ...pts, cx, ...txt); svg.append(tip); svg.style.touchAction = 'pan-y';
+  const move = e => {
+    const r = svg.getBoundingClientRect(); if (!r.width) return;
+    const xv = (e.clientX - r.left) / r.width * W;
+    let t = Math.round(((xv - ml) / (W - ml - mr) * (tmax + 0.25) - 0.25) * 2) / 2;
+    t = Math.min(Math.max(t, 0), Math.floor(tmax * 2) / 2);
+    const x = X(t); linha.setAttribute('x1', x); linha.setAttribute('x2', x);
+    txt[0].textContent = f1(t) + ' s';
+    cs.forEach((m, i) => { const v = valorEm(m.curva, t), p = pts[i];
+      txt[i + 1].textContent = `${m.lado === 'D' ? 'Direito' : 'Esquerdo'}: ${v == null ? '—' : f1(v) + ' kgf'}`;
+      txt[i + 1].setAttribute('class', 'tt ' + m.lado);
+      p.setAttribute('visibility', v == null ? 'hidden' : 'visible'); if (v != null) { p.setAttribute('cx', x); p.setAttribute('cy', Y(v)); } });
+    const w = 118, h = 8 + 16 * txt.length, bx = x > W / 2 ? x - w - 8 : x + 8, by = mt + 2;
+    cx.setAttribute('x', bx); cx.setAttribute('y', by); cx.setAttribute('width', w); cx.setAttribute('height', h);
+    txt.forEach((tx, i) => { tx.setAttribute('x', bx + 8); tx.setAttribute('y', by + 17 + i * 16); });
+    tip.setAttribute('visibility', 'visible');
+  };
+  svg.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') svg.setPointerCapture(e.pointerId); move(e); });
+  svg.addEventListener('pointermove', move);
+  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') tip.setAttribute('visibility', 'hidden'); });
+}
+
 export function curvesSVG(meds) {
   const cs = meds.filter(m => Array.isArray(m.curva) && m.curva.length > 2);
   if (!cs.length) return '';
@@ -60,7 +97,9 @@ export function curvesSVG(meds) {
   for (let i = 0; i <= 4; i++) { const v = fmax * i / 4, y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="gl"/><text x="${ml - 6}" y="${y + 4}" text-anchor="end" class="ax">${eixo(v, fmax)}</text>`; }
   for (let i = 0; i <= 4; i++) { const t = tmax * i / 4; g += `<text x="${Math.min(X(t), W - 14)}" y="${H - 8}" text-anchor="middle" class="ax">${f1(t)} s</text>`; }
   for (const m of cs) g += `<polyline fill="none" class="cv ${m.lado}" points="${m.curva.map(([t, f]) => `${X(t).toFixed(1)},${Y(f).toFixed(1)}`).join(' ')}"/>`;
-  return `<svg class="curves" viewBox="0 0 ${W} ${H}" role="img" aria-label="Curvas de força">${g}</svg>
+  const id = ++cvSeq; GEO.set(id, { cs, W, H, ml, mr, mt, mb, tmax, X, Y });
+  if (GEO.size > 24) GEO.delete(GEO.keys().next().value);
+  return `<svg class="curves" data-cv="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Curvas de força">${g}</svg>
     <div class="legend"><span><i class="cD"></i>Direito</span><span><i class="cE"></i>Esquerdo</span><span class="muted">kgf × tempo</span></div>`;
 }
 

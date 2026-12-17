@@ -288,3 +288,7 @@ body.foco .mbar{display:none}
 .sw input{width:22px;height:22px;accent-color:var(--azul);flex:none}
 
 .rp-graf svg.curves{display:block;width:100%;height:182px}.rp-foot{margin-top:6px;padding-top:6px}
+
+svg.curves .tl{stroke:#0b1f4f55;stroke-dasharray:3 3}svg.curves .tb{fill:#fff;stroke:#c9d5ea}
+svg.curves .tt{font-size:12px;fill:var(--tx)}svg.curves .tt:first-of-type{font-weight:700}svg.curves .tt.D{fill:var(--cD)}svg.curves .tt.E{fill:var(--cE)}
+svg.curves .dt{stroke:#fff;stroke-width:2}svg.curves .dt.D{fill:var(--cD)}svg.curves .dt.E{fill:var(--cE)}
