@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261216d';
-import * as ble from './ble.js?v=20261216d';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261216d';
-import { bodySVG, legendHTML, curvesSVG, histSVG } from './body.js?v=20261216d';
+import { db, auth, LOCAL } from './data.js?v=20261216e';
+import * as ble from './ble.js?v=20261216e';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261216e';
+import { bodySVG, legendHTML, curvesSVG, histSVG } from './body.js?v=20261216e';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -392,19 +392,19 @@ function relatorioHTML(s, rows) {
       <div class="kpi"><b>${fraco}</b><span>Lado mais fraco</span></div>
       <div class="kpi"><b>${fmt(sum.D?.melhor)}<small> kgf</small></b><span>Direito, melhor medida</span></div>
       <div class="kpi"><b>${fmt(sum.E?.melhor)}<small> kgf</small></b><span>Esquerdo, melhor medida</span></div>
-      ${sum.classe_fraco ? `<p class="rp-int ${sum.classe_fraco}">${CLASSE_TXT[sum.classe_fraco]}</p>` : ''}</div></div>
+      ${sum.classe_fraco ? `<p class="rp-int ${sum.classe_fraco}">${CLASSE_TXT[sum.classe_fraco]}</p>` : ''}
+      ${obs ? `<div class="rp-obs"><b>Observações</b>${esc(obs)}</div>` : ''}</div></div>
   <h2>Medidas (kgf)</h2>
   <table class="rp-tab"><thead><tr><th>Lado</th>${Array.from({ length: n }, (_, i) => `<th>Medida ${i + 1}</th>`).join('')}<th>Melhor</th><th>Média</th><th>kgf/kg</th><th>Diferença de força</th></tr></thead><tbody>${linha('D')}${linha('E')}</tbody></table>
-  <p class="rp-nota">A diferença mostra quanto o lado mais fraco tem a menos de força que o mais forte, comparando a melhor medida de cada lado. Até 10% é esperado, de 10 a 20% pede atenção e acima de 20% é assimetria alta. 1 kgf = ${fmt(G, 2)} N.</p>
+  <p class="rp-nota">Diferença: quanto o lado mais fraco tem a menos de força que o mais forte (melhor medida de cada lado). Até 10% é esperado, de 10 a 20% pede atenção, acima de 20% é alta. 1 kgf = ${fmt(G, 2)} N.</p>
   <div class="rp-graf">${curvas ? `<div><h2>Curvas de força</h2>${curvas}<p class="rp-nota">Melhor medida de cada lado.</p></div>` : ''}
     ${rows.length ? `<div><h2>Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h2>${histSVG(rows)}</div>` : ''}</div>
-  ${rows.length ? `<table class="rp-tab rp-hist"><thead><tr><th>Data</th><th>Direito (kgf)</th><th>Esquerdo (kgf)</th><th>Assimetria</th></tr></thead><tbody>${rows.slice().reverse().map(d => `<tr><td>${new Date(d.t).toLocaleDateString('pt-BR')}</td><td>${fmt(d.D)}</td><td>${fmt(d.E)}</td><td><span class="chip ${d.classe}">${fmt(d.ass)}%</span></td></tr>`).join('')}</tbody></table>` : ''}
-  ${obs ? `<h2>Observações</h2><p class="rp-obs">${esc(obs)}</p>` : ''}
-  <footer class="rp-foot">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Valores de força isométrica medidos por célula de carga. Interprete junto à avaliação clínica.</footer>
+  ${rows.length > 1 ? `<table class="rp-tab rp-hist"><tbody><tr><th>Data</th>${rows.map(d => `<th>${new Date(d.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}</th>`).join('')}</tr><tr><th>Direito (kgf)</th>${rows.map(d => `<td>${fmt(d.D)}</td>`).join('')}</tr><tr><th>Esquerdo (kgf)</th>${rows.map(d => `<td>${fmt(d.E)}</td>`).join('')}</tr><tr><th>Assimetria</th>${rows.map(d => `<td><span class="chip ${d.classe}">${fmt(d.ass)}%</span></td>`).join('')}</tr></tbody></table>` : ''}
+  <footer class="rp-foot">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Força isométrica por célula de carga; interprete junto à avaliação clínica.</footer>
 </section>`;
 }
 
-const VERSAO = '20261216d';
+const VERSAO = '20261216e';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
