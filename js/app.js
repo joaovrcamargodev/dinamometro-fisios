@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261216c';
-import * as ble from './ble.js?v=20261216c';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261216c';
-import { bodySVG, legendHTML, curvesSVG, histSVG } from './body.js?v=20261216c';
+import { db, auth, LOCAL } from './data.js?v=20261216d';
+import * as ble from './ble.js?v=20261216d';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261216d';
+import { bodySVG, legendHTML, curvesSVG, histSVG } from './body.js?v=20261216d';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,11 +10,14 @@ const SEXO = { M: 'Masculino', F: 'Feminino' };
 const dt = s => new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const ONSET = 1.5;   // kgf: acima disso considera que o esforço começou
 const espera = ms => new Promise(r => setTimeout(r, ms));
+const CFG0 = { cd: 3, som: true, tela: true, esforco: 5, descanso: 60, medidas: 2 };
+const cfgLe = () => { try { return { ...CFG0, ...JSON.parse(localStorage.getItem('fisios.cfg') || '{}') }; } catch (e) { return { ...CFG0 }; } };
+const cfgSalva = (k, v) => { try { localStorage.setItem('fisios.cfg', JSON.stringify({ ...cfgLe(), [k]: v })); } catch (e) { /* sem storage */ } };
 let wl = null;
 // Mantém a tela acesa durante a medição; sem suporte, segue normal
 async function mantemTela(on) {
   try {
-    if (on && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); }
+    if (on && !wl && cfgLe().tela) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); }
     else if (!on && wl) { await wl.release(); wl = null; }
   } catch (e) { /* sem suporte ou negado */ }
 }
@@ -22,6 +25,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 let ac = null;
 // Bipe curto pelo Web Audio. O contexto nasce no toque em Iniciar (iOS e Chrome exigem gesto)
 function beep(freq, dur = .14, vol = .35) {
+  if (!cfgLe().som) return;
   try {
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
     o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
@@ -38,6 +42,7 @@ const IC = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
   dev: '<rect x="3" y="8" width="18" height="8" rx="3"/><path d="M7 12h2M12 12h5"/>',
+  cog: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   out: '<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   print: '<path d="M7 9V3h10v6M7 17H4v-6h16v6h-3M7 14h10v7H7z"/>',
@@ -114,14 +119,14 @@ function telaLogin() {
 }
 
 /* ---------- estrutura do app ---------- */
-const NAV = [['#/', 'home', 'Início'], ['#/pacientes', 'users', 'Pacientes'], ['#/medir', 'bolt', 'Medir'], ['#/historico', 'clock', 'Histórico'], ['#/protocolos', 'list', 'Protocolos']];
+const NAV = [['#/', 'home', 'Início'], ['#/pacientes', 'users', 'Pacientes'], ['#/medir', 'bolt', 'Medir'], ['#/historico', 'clock', 'Histórico'], ['#/protocolos', 'list', 'Protocolos', 'dk']];
 
 function telaApp() {
   $('#root').innerHTML = `<div class="shell">
     <nav class="nav" aria-label="Principal">
       <div class="brand"><img class="lg-full" src="brand/FisiOS_Principal_Branco.svg" alt="FisiOS" width="150" height="59"><img class="lg-ico" src="icons/icon.svg" alt="FisiOS" width="44" height="44"><small>Dinamômetro</small></div>
-      ${NAV.map(([h, i, t]) => `<a href="${h}" data-nav="${h}" title="${t}">${ico(i)}<span>${t}</span></a>`).join('')}
-      <a href="#/dinamometro" data-nav="#/dinamometro" class="foot" title="Aparelho">${ico('dev')}<span>Aparelho <i class="dot" id="devDot"></i></span></a>
+      ${NAV.map(([h, i, t, c]) => `<a href="${h}" data-nav="${h}" class="${c || ''}" title="${t}">${ico(i)}<span>${t}</span></a>`).join('')}
+      <a href="#/ajustes" data-nav="#/ajustes" class="aj" title="Ajustes">${ico('cog')}<span>Ajustes <i class="dot" id="devDot"></i></span></a>
       <button type="button" class="tog" id="navTog" aria-label="Recolher menu" aria-expanded="true" title="Recolher ou expandir menu">${ico('chev')}<span>Recolher menu</span></button>
     </nav>
     <header class="mbar"><img src="brand/FisiOS_Principal_Branco.svg" alt="FisiOS" width="126" height="50"></header>
@@ -138,7 +143,7 @@ function telaApp() {
 
 const ROTAS = [
   [/^#\/?$/, inicio], [/^#\/pacientes$/, pacientes], [/^#\/paciente\/([\w-]+)$/, perfil], [/^#\/medir$/, medir], [/^#\/historico$/, historico],
-  [/^#\/protocolos$/, protocolos], [/^#\/sessao\/([\w-]+)$/, sessao], [/^#\/dinamometro$/, aparelho],
+  [/^#\/protocolos$/, protocolos], [/^#\/sessao\/([\w-]+)$/, sessao], [/^#\/(?:ajustes|dinamometro)$/, ajustes],
 ];
 async function rota() {
   const h = location.hash || '#/';
@@ -175,7 +180,7 @@ async function inicio(v) {
     <a class="short" href="#/historico">${ico('clock')}<b>Histórico</b><span>${ss.length} dinamometria${ss.length === 1 ? '' : 's'} registrada${ss.length === 1 ? '' : 's'}</span></a>
     <a class="short" href="#/protocolos">${ico('list')}<b>Protocolos</b><span>Padrão e os seus</span></a>
     <a class="short" href="#/pacientes">${ico('users')}<b>Pacientes</b><span>${ps.length} cadastrado${ps.length === 1 ? '' : 's'}</span></a>
-    <a class="short" href="#/dinamometro">${ico('dev')}<b>Dinamômetro</b><span id="devTxt">${ble.state.connected ? 'Conectado' : 'Conectar, tarar e calibrar'}</span></a>
+    <a class="short" href="#/ajustes">${ico('dev')}<b>Dinamômetro</b><span id="devTxt">${ble.state.connected ? 'Conectado' : 'Conectar, tarar e calibrar'}</span></a>
   </div>
   <div class="card" style="margin-top:14px"><div class="row between" style="margin-bottom:10px"><h2>Últimas dinamometrias</h2><a class="muted small" href="#/historico">Ver todas</a></div>
     <div class="list">${ss.slice(0, 5).map(linhaSessao).join('') || '<div class="empty">Nenhuma dinamometria ainda.</div>'}</div></div>`;
@@ -253,9 +258,9 @@ function dialogProtocolo(p, depois) {
     <div class="field"><label for="n">Nome</label><input id="n" name="nome" required value="${esc(p?.nome || '')}"></div>
     <div class="field"><label for="r">Região avaliada (define a imagem do relatório)</label><select id="r" name="regiao">${Object.entries(REGIOES).map(([k, t]) => `<option value="${k}" ${p?.regiao === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="field"><label for="d">Descrição / posicionamento</label><textarea id="d" name="descricao">${esc(p?.descricao || '')}</textarea></div>
-    <div class="f2"><div class="field"><label for="m">Medidas por lado (1 a 10)</label><input id="m" name="medidas" type="number" inputmode="numeric" min="1" max="10" value="${p?.medidas_por_lado ?? 2}"></div>
-    <div class="field"><label for="s">Esforço (segundos)</label><input id="s" name="dur" type="number" inputmode="numeric" min="1" max="60" value="${p?.duracao_s ?? 5}"></div></div>
-    <div class="field"><label for="ds">Descanso entre medidas (segundos)</label><input id="ds" name="desc" type="number" inputmode="numeric" min="0" max="600" value="${p?.descanso_s ?? 60}"></div>`,
+    <div class="f2"><div class="field"><label for="m">Medidas por lado (1 a 10)</label><input id="m" name="medidas" type="number" inputmode="numeric" min="1" max="10" value="${p?.medidas_por_lado ?? cfgLe().medidas}"></div>
+    <div class="field"><label for="s">Esforço (segundos)</label><input id="s" name="dur" type="number" inputmode="numeric" min="1" max="60" value="${p?.duracao_s ?? cfgLe().esforco}"></div></div>
+    <div class="field"><label for="ds">Descanso entre medidas (segundos)</label><input id="ds" name="desc" type="number" inputmode="numeric" min="0" max="600" value="${p?.descanso_s ?? cfgLe().descanso}"></div>`,
   async d => {
     const nome = d.nome.trim(); if (!nome) throw new Error('Informe o nome do protocolo.');
     const m = parseInt(d.medidas, 10), s = parseInt(d.dur, 10), ds = parseInt(d.desc, 10);
@@ -399,7 +404,7 @@ function relatorioHTML(s, rows) {
 </section>`;
 }
 
-const VERSAO = '20261216c';
+const VERSAO = '20261216d';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -457,12 +462,15 @@ function onBle(st) {
   const tx = $('#devTxt'); if (tx) tx.textContent = st.connected ? 'Conectado' : 'Conectar, tarar e calibrar';
   if (wiz?.rec) recTick(now, st.force);
   desenhaLive();
-  if (lastConn !== st.connected) { lastConn = st.connected; if (location.hash === '#/medir' && wiz?.step === 3) renderWiz(); if (location.hash === '#/dinamometro') rota(); }
+  if (lastConn !== st.connected) { lastConn = st.connected; if (location.hash === '#/medir' && wiz?.step === 3) renderWiz(); if (/^#\/(ajustes|dinamometro)$/.test(location.hash)) rota(); }
 }
 
-async function aparelho(v) {
-  const st = ble.state;
-  v.innerHTML = `${topo('Dinamômetro', 'Conexão, tara e calibração')}
+async function ajustes(v) {
+  const st = ble.state, c = cfgLe();
+  const num = (id, rot, val, mn, mx) => `<div class="field"><label for="${id}">${rot}</label><input id="${id}" data-cfg="${id}" type="number" inputmode="numeric" min="${mn}" max="${mx}" value="${val}"></div>`;
+  const sw = (id, rot, on) => `<label class="sw"><input type="checkbox" data-cfg="${id}" ${on ? 'checked' : ''}><span>${rot}</span></label>`;
+  v.innerHTML = `${topo('Ajustes', 'Dispositivo, conta e padrões de medição')}
+  <h2 class="sec">Dispositivo</h2>
   <div class="card live"><div class="row between"><span><i class="dot ${st.connected ? 'on' : ''}" id="devDot2"></i> ${st.connected ? esc(st.name) + ' conectado' : 'Desconectado'}</span>
     ${st.connected ? `<span class="chip">${fmt(st.hz, 0)} Hz</span>` : ''}</div>
     <div class="big"><span id="liveF">${fmt(st.force)}</span><small>kgf</small></div><canvas class="lv" id="liveCv"></canvas>
@@ -473,11 +481,32 @@ async function aparelho(v) {
       <input id="kg" type="number" inputmode="decimal" step="0.01" placeholder="Massa (kg)" style="width:150px"><button class="btn" data-act="cal" ${st.connected ? '' : 'disabled'}>Calibrar</button></div>
     <div class="field" style="margin-top:12px;max-width:260px"><label for="ft">Filtro</label><select id="ft" ${st.connected ? '' : 'disabled'}>${[[1, 'Sem'], [3, 'Leve (3)'], [5, 'Médio (5)'], [10, 'Forte (10)'], [20, 'Muito forte (20)']].map(([n, t]) => `<option value="${n}" ${st.filt === n ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div id="dmsg" class="muted small" role="status"></div></div>
-  ${!ble.supported() ? '<div class="banner" style="margin-top:14px">Este navegador não tem Bluetooth Web. Use o Chrome no Android, Mac ou Windows. No iPhone e no iPad você ainda pode digitar os valores manualmente na medição.</div>' : ''}`;
+  ${!ble.supported() ? '<div class="banner" style="margin-top:14px">Este navegador não tem Bluetooth Web. Use o Chrome no Android, Mac ou Windows. No iPhone e no iPad você ainda pode digitar os valores manualmente na medição.</div>' : ''}
+  <h2 class="sec">Durante a medição</h2>
+  <div class="card cfg">
+    ${num('cd', 'Contagem regressiva antes do esforço (segundos, 0 desliga)', c.cd, 0, 10)}
+    ${sw('som', 'Bipes de contagem e descanso', c.som)}
+    ${sw('tela', 'Manter a tela acesa durante a medição', c.tela)}</div>
+  <h2 class="sec">Padrão para novos protocolos</h2>
+  <div class="card cfg"><div class="f2">${num('esforco', 'Esforço (segundos)', c.esforco, 1, 60)}${num('descanso', 'Descanso entre medidas (segundos)', c.descanso, 0, 600)}</div>
+    ${num('medidas', 'Medidas por lado', c.medidas, 1, 10)}
+    <p class="muted small" style="margin:0">Vale só para protocolos novos. Os que já existem não mudam.</p></div>
+  <h2 class="sec">Conta</h2>
+  <div class="card"><div class="row between"><div><div class="t">${LOCAL ? 'Modo local' : esc(user?.email || '')}</div><div class="muted small">${LOCAL ? 'Os dados ficam só neste navegador.' : 'Seus pacientes e medidas ficam salvos nesta conta.'}</div></div>
+    ${LOCAL ? '' : `<button class="btn" data-act="sair">${ico('out')} Sair</button>`}</div></div>
+  <h2 class="sec">Mais</h2>
+  <a class="short" href="#/protocolos">${ico('list')}<b>Protocolos</b><span>Padrão e os seus</span></a>`;
+  v.oninput = e => {
+    const k = e.target.dataset.cfg; if (!k) return;
+    if (e.target.type === 'checkbox') return cfgSalva(k, e.target.checked);
+    const n = parseInt(e.target.value, 10), mn = +e.target.min, mx = +e.target.max;
+    if (Number.isFinite(n) && n >= mn && n <= mx) cfgSalva(k, n);
+  };
   const dm = t => { $('#dmsg').textContent = t; };
   $('#ft').onchange = e => ble.setFilter(e.target.value).catch(() => dm('Falha na conexão.'));
   acoes(v, {
     con: async () => { try { await ble.connect(); } catch (e) { toast(e.message, true); } },
+    sair: async () => { if (!await confirma('Sair da conta?', 'Você precisará entrar de novo para ver seus pacientes.', 'Sair')) return; await auth.signOut(); user = null; boot(); },
     tare: async () => { dm('Tarando...'); try { dm(await ble.tare()); } catch (e) { dm('Falha na conexão. Tente de novo.'); } },
     cal: async () => { const kg = parseFloat(String($('#kg').value).replace(',', '.')); if (!(kg > 0)) return dm('Digite a massa em kg.'); dm('Calibrando...'); try { dm(await ble.calibrate(kg)); } catch (e) { dm('Falha na conexão. Tente de novo.'); } },
   });
@@ -598,7 +627,7 @@ async function iniciaGravacao() {
   const w = wiz; if (w.cd) return;
   paraDescanso();
   try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); } catch (e) { /* sem áudio */ }
-  for (let n = 3; n > 0; n--) {
+  for (let n = cfgLe().cd; n > 0; n--) {
     w.cd = n; renderWiz(); beep(660); await espera(1000);
     if (wiz !== w || !w.cd) return;   // cancelou durante a contagem
   }
