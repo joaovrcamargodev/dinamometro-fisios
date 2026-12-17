@@ -1,10 +1,11 @@
-import { db, auth, LOCAL } from './data.js?v=20261217c';
-import * as ble from './ble.js?v=20261217c';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217c';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217c';
+import { db, auth, LOCAL } from './data.js?v=20261217d';
+import * as ble from './ble.js?v=20261217d';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217d';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217d';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pillX = sum => sum.assimetria == null ? null : sum.fraco ? { [sum.fraco]: '−' + fmt(sum.assimetria) + '%', [sum.fraco === 'D' ? 'E' : 'D']: '+ forte' } : { D: '0%', E: '0%' };
 const fmt = (v, d = 1) => v == null || isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', ',');
 const SEXO = { M: 'Masculino', F: 'Feminino' };
 const dt = s => new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -341,7 +342,7 @@ function resultadoHTML(s) {
     <div class="kpi">${sum.classe_fraco === 'verde' ? '<b>Equilibrado</b><span>Diferença até 10%</span>' : `<b>${sum.fraco ? (sum.fraco === 'D' ? 'Direito' : 'Esquerdo') : '—'}</b><span>${sum.fraco ? 'Lado mais fraco' : fracoTxt}</span>`}</div>
     <div class="kpi"><b>${fmt(sum.D?.melhor)}<small> kgf</small></b><span>Direito, melhor medida</span></div><div class="kpi"><b>${fmt(sum.E?.melhor)}<small> kgf</small></b><span>Esquerdo, melhor medida</span></div></div>
   ${sum.classe_fraco ? `<p class="rp-int ${sum.classe_fraco} interp">${CLASSE_TXT[sum.classe_fraco]}</p>` : ''}
-  <div class="res"><div class="card figc">${s.regiao === 'outro' ? '<div class="empty">Protocolo sem imagem de região.</div>' : bodySVG(s.regiao, cls, { D: sum.D?.melhor, E: sum.E?.melhor })}${legendHTML()}</div>
+  <div class="res"><div class="card figc">${s.regiao === 'outro' ? '<div class="empty">Protocolo sem imagem de região.</div>' : bodySVG(s.regiao, cls, { D: sum.D?.melhor, E: sum.E?.melhor, x: pillX(sum) })}${legendHTML()}</div>
     <div class="stack"><div class="card lados">${lin('D')}${lin('E')}
       <p class="muted small" style="margin:10px 0 0">1 kgf = ${fmt(G, 2)} N. A diferença mostra quanto o lado mais fraco tem a menos de força que o mais forte. Até 10% é esperado, de 10 a 20% pede atenção e acima de 20% é assimetria alta.</p></div>
       ${meds.some(m => m.curva) ? `<div class="card"><h3 style="margin-bottom:8px">Curvas de força</h3><div class="f2 noprint"><div class="field"><label for="cvD">Direito</label><select id="cvD">${cvOpts('D')}</select></div><div class="field"><label for="cvE">Esquerdo</label><select id="cvE">${cvOpts('E')}</select></div></div><div id="cvBox"></div></div>` : ''}
@@ -392,7 +393,7 @@ function relatorioHTML(s, rows) {
   <header class="rp-head"><img src="brand/FisiOS_Principal_Azul.svg" alt="FisiOS" width="120" height="47"><div><b>Relatório de dinamometria</b><span>Dinamômetro FisiOS</span></div></header>
   <div class="rp-pac"><div><h1>${esc(nome)}</h1><p>${[s.patients?.sexo && SEXO[s.patients.sexo], s.idade != null && s.idade + ' anos', peso && fmt(peso) + ' kg'].filter(Boolean).join(' · ') || 'Dados do paciente não informados'}</p></div>
     <dl><div><dt>Data da avaliação</dt><dd>${dia}</dd></div><div><dt>Protocolo</dt><dd>${esc(s.protocolo_nome)}</dd></div><div><dt>Medidas por lado</dt><dd>${n}</dd></div></dl></div>
-  <div class="rp-top"><div class="rp-fig">${s.regiao === 'outro' ? '' : bodySVG(s.regiao, cls, { D: sum.D?.melhor, E: sum.E?.melhor })}${legendHTML()}</div>
+  <div class="rp-top"><div class="rp-fig">${s.regiao === 'outro' ? '' : bodySVG(s.regiao, cls, { D: sum.D?.melhor, E: sum.E?.melhor, x: pillX(sum) })}${legendHTML()}</div>
     <div class="rp-kpis"><div class="kpi ${sum.classe_fraco || ''}"><b>${sum.assimetria == null ? '—' : fmt(sum.assimetria) + '%'}</b><span>Assimetria entre os lados</span></div>
       <div class="kpi"><b>${fraco}</b><span>${sum.classe_fraco === 'verde' ? 'Diferença até 10%' : 'Lado mais fraco'}</span></div>
       <div class="kpi"><b>${fmt(sum.D?.melhor)}<small> kgf</small></b><span>Direito, melhor medida</span></div>
@@ -409,7 +410,7 @@ function relatorioHTML(s, rows) {
 </section>`;
 }
 
-const VERSAO = '20261217c';
+const VERSAO = '20261217d';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {

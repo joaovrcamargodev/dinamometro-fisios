@@ -311,3 +311,4 @@ svg.curves .pkt{font-size:12px;font-weight:800}svg.curves .pkt.D{fill:var(--cD)}
 .top:has(.btn.ico[data-act="cancela"]){position:relative;padding-right:52px}.top:has(.btn.ico[data-act="cancela"]) .acts{position:absolute;right:0;top:0}
 .top:has(.btn.ico[data-act="cancela"]) .acts{width:auto;left:auto}
 svg.body .pl,svg.body .pv,svg.body .pk2{fill:#fff;font-family:Inter,sans-serif}svg.body .pl{font-weight:800;font-size:56px}svg.body .pv{font-weight:800;font-family:'Plus Jakarta Sans',Inter,sans-serif}svg.body .pk2{font-weight:600;font-size:44px}
+svg.body .pa{fill:#fff;font:800 50px Inter,sans-serif}
