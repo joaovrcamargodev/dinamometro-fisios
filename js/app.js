@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261217i';
-import * as ble from './ble.js?v=20261217i';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217i';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217i';
+import { db, auth, LOCAL } from './data.js?v=20261217k';
+import * as ble from './ble.js?v=20261217k';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217k';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217k';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -405,7 +405,7 @@ function relatorioHTML(s, rows) {
   const linha = l => { const r = sum[l], m = meds.filter(x => x.lado === l);
     return `<tr><td><b>${lado(l)}</b></td>${Array.from({ length: n }, (_, i) => `<td>${m[i] ? fmt(m[i].pico_kgf) : '—'}</td>`).join('')}<td><b>${fmt(r?.melhor)}</b></td><td>${fmt(r?.media)}</td><td>${peso && r ? fmt(r.melhor / peso, 2) : '—'}</td><td>${difDe(sum, l, 'melhor')}</td></tr>`; };
   const melhorCurva = l => meds.filter(x => x.lado === l && Array.isArray(x.curva) && x.curva.length > 2).sort((a, b) => b.pico_kgf - a.pico_kgf)[0];
-  const curvas = curvesSVG([melhorCurva('D'), melhorCurva('E')].filter(Boolean), { W: 760, H: 250, rotulos: true });
+  const curvas = curvesSVG([melhorCurva('D'), melhorCurva('E')].filter(Boolean), { W: 360, H: 235, rotulos: true });
   const dia = new Date(s.realizado_em).toLocaleDateString('pt-BR', { dateStyle: 'long' });
   const fraco = sum.classe_fraco === 'verde' ? 'Equilibrado' : sum.fraco ? lado(sum.fraco) : sum.assimetria != null ? 'Lados equivalentes' : '—';
   const obs = (s.observacoes || '').trim();
@@ -422,14 +422,14 @@ function relatorioHTML(s, rows) {
   <h2>Medidas (kgf)</h2>
   <table class="rp-tab"><thead><tr><th>Lado</th>${Array.from({ length: n }, (_, i) => `<th>Medida ${i + 1}</th>`).join('')}<th>Melhor</th><th>Média</th><th>kgf/kg</th><th>Diferença de força</th></tr></thead><tbody>${linha('D')}${linha('E')}</tbody></table>
   <p class="rp-nota">Diferença: quanto o lado mais fraco tem a menos de força que o mais forte (melhor medida de cada lado). Até 10% é esperado, de 10 a 20% pede atenção, acima de 20% é alta. 1 kgf = ${fmt(G, 2)} N.</p>
-  ${curvas ? `<div class="rp-sec"><h2>Curvas de força</h2>${curvas}<p class="rp-nota">Melhor medida de cada lado. Pontos a cada 0,5 s com o valor em kgf.</p></div>` : ''}
-  ${rows.length ? `<div class="rp-sec"><h2>Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h2>${histSVG(rows, 760)}</div>` : ''}
+  <div class="rp-graf">${curvas ? `<div class="rp-sec"><h2>Curvas de força</h2>${curvas}<p class="rp-nota">Melhor medida de cada lado. Pontos a cada 0,5 s, em kgf.</p></div>` : ''}
+  ${rows.length ? `<div class="rp-sec"><h2>Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h2>${histSVG(rows, 520)}</div>` : ''}</div>
   ${rows.length > 1 ? `<table class="rp-tab rp-hist"><tbody><tr><th>Data</th>${rows.map(d => `<th>${new Date(d.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}</th>`).join('')}</tr><tr><th>Direito (kgf)</th>${rows.map(d => `<td>${fmt(d.D)}</td>`).join('')}</tr><tr><th>Esquerdo (kgf)</th>${rows.map(d => `<td>${fmt(d.E)}</td>`).join('')}</tr><tr><th>Assimetria</th>${rows.map(d => `<td><span class="chip ${d.classe}">${fmt(d.ass)}%</span></td>`).join('')}</tr></tbody></table>` : ''}
   <footer class="rp-foot">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Força isométrica por célula de carga; interprete junto à avaliação clínica.</footer>
 </section>`;
 }
 
-const VERSAO = '20261217i';
+const VERSAO = '20261217k';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -454,7 +454,7 @@ async function imprime(s) {
     if (!window.html2pdf) await carrega(`vendor/html2pdf.bundle.min.js?v=${VERSAO}`);
     inlineSvg(el);
     await window.html2pdf().set({ margin: 10, filename: arquivo + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#fff' },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.rp-head', '.rp-pac', '.rp-top', '.rp-tab', '.rp-sec', '.rp-foot'] } }).from(el).save();
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.rp-head', '.rp-pac', '.rp-top', '.rp-tab', '.rp-graf', '.rp-foot'] } }).from(el).save();
     w.remove(); toast('PDF baixado.');
   } catch (e) {
     el.classList.remove('cap'); document.body.appendChild(el); w.remove();
