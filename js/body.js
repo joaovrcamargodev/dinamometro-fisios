@@ -1,4 +1,4 @@
-import { ANT, POST } from './bodydata.js?v=20261217n';
+import { ANT, POST } from './bodydata.js?v=20261217s';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 

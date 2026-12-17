@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261217n';
-import * as ble from './ble.js?v=20261217n';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217n';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217n';
+import { db, auth, LOCAL } from './data.js?v=20261217s';
+import * as ble from './ble.js?v=20261217s';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217s';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217s';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -209,12 +209,12 @@ function dialogPaciente(p, depois) {
 async function perfil(v, id) {
   const [ps, todas] = await Promise.all([db.patients.list(), db.sessions.list()]);
   const p = ps.find(x => x.id === id); if (!p) { location.hash = '#/pacientes'; return; }
-  const ss = todas.filter(s => s.patient_id === id);
-  const lin = s => { const r = s.resumo || {}, k = x => r[x] ? fmt(r[x].melhor) : '—';
-    return `<div class="item"><div><div class="t">${esc(REGIOES[s.regiao] || s.protocolo_nome)}</div><div class="s">${new Date(s.realizado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${r.status === 'em_andamento' ? '' : ` · D ${k('D')} · E ${k('E')} kgf`}</div></div><div class="acts">${chipAssim(s)}<a class="btn ghost ico" href="#/sessao/${s.id}" aria-label="Ver esta medida">${ico('eye')}</a></div></div>`; };
+  const ss = todas.filter(s => s.patient_id === id).sort((a, b) => b.realizado_em.localeCompare(a.realizado_em));
+  const lin = s => { const r = s.resumo || {}, k = x => r[x] ? fmt(r[x].melhor) : '—', hora = new Date(s.realizado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return `<div class="dm"><div class="dm-t"><b>${esc(REGIOES[s.regiao] || s.protocolo_nome)}</b><span>${hora}${r.status === 'em_andamento' ? '' : ` · D ${k('D')} · E ${k('E')} kgf`}</span></div>${chipAssim(s)}<a class="btn ghost ico" href="#/sessao/${s.id}" aria-label="Ver esta medida">${ico('eye')}</a></div>`; };
   const dias = new Map();
   for (const x of ss) { const k = new Date(x.realizado_em).toLocaleDateString('en-CA'); (dias.get(k) || dias.set(k, []).get(k)).push(x); }
-  const histDias = [...dias].map(([k, l], i) => `<details class="dia" ${i === 0 ? 'open' : ''}><summary><b>${new Date(k + 'T12:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}</b><span class="muted small">${l.length} dinamometria${l.length === 1 ? '' : 's'}</span></summary><div class="list">${l.map(lin).join('')}</div></details>`).join('');
+  const histDias = [...dias].map(([k, l], i) => `<details class="dia" ${i === 0 ? 'open' : ''}><summary><div><b>${new Date(k + 'T12:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}</b><span class="muted small">${l.length} dinamometria${l.length === 1 ? '' : 's'}</span></div></summary><div class="list">${l.map(lin).join('')}</div></details>`).join('');
   v.innerHTML = `${topo(esc(p.nome), [p.sexo && SEXO[p.sexo], p.idade != null && p.idade + ' anos', p.peso_kg != null && fmt(p.peso_kg) + ' kg'].filter(Boolean).join(' · ') || 'Dados não informados',
     `<button class="btn" data-act="edit">Editar</button><button class="btn" data-act="pdfp">${ico('print')}PDF</button><button class="btn primary" data-act="medir">${ico('bolt')}Medir</button>`)}
     <div class="kpis" style="margin-bottom:14px"><div class="kpi"><b>${ss.length}</b><span>Dinamometria${ss.length === 1 ? '' : 's'}</span></div><div class="kpi"><b>${ss[0] ? dt(ss[0].realizado_em).split(',')[0] : '—'}</b><span>Última avaliação</span></div></div>
@@ -417,7 +417,7 @@ function escolheDias(ss) {
   const novos = new Set([...dias.values()][0].filter((x, i, l) => l.findIndex(y => y.regiao === x.regiao) === i).map(x => x.id)); // mais recente de cada grupo no último dia
   return new Promise(res => {
     const d = document.createElement('dialog'); let out = null;
-    d.innerHTML = `<div class="dlg"><h3>Relatório do paciente</h3><p class="muted small" style="margin:0 0 10px">Marque os dias. Se houver mais de uma medida do mesmo grupo muscular no dia, escolha quais entram.</p><div class="pick">${[...dias].map(([k, l]) => `<div class="pdia"><label class="item pdh"><input type="checkbox" data-dia="${k}" ${l.some(x => novos.has(x.id)) ? 'checked' : ''}><b>${new Date(k + 'T12:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}</b></label>${l.map(x => `<label class="item sub"><input type="checkbox" value="${x.id}" data-d="${k}" ${novos.has(x.id) ? 'checked' : ''}><span>${esc(REGIOES[x.regiao] || x.regiao)} · ${new Date(x.realizado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}<br><small class="muted">D ${fmt(x.resumo.D?.melhor)} · E ${fmt(x.resumo.E?.melhor)} kgf · ${x.resumo.assimetria == null ? '—' : fmt(x.resumo.assimetria) + '%'}</small></span></label>`).join('')}</div>`).join('')}</div><div class="row end" style="margin-top:16px"><button type="button" class="btn ghost" data-x>Cancelar</button><button type="button" class="btn primary" data-ok>Gerar PDF</button></div></div>`;
+    d.innerHTML = `<div class="dlg"><h3>Relatório do paciente</h3><p class="muted small" style="margin:0 0 10px">Marque os dias. Se houver mais de uma medida do mesmo grupo muscular no dia, escolha quais entram. A primeira página traz o resumo com a evolução; as medidas vêm depois.</p><div class="pick">${[...dias].map(([k, l]) => `<div class="pdia"><label class="item pdh"><input type="checkbox" data-dia="${k}" ${l.some(x => novos.has(x.id)) ? 'checked' : ''}><b>${new Date(k + 'T12:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}</b></label>${l.map(x => `<label class="item sub"><input type="checkbox" value="${x.id}" data-d="${k}" ${novos.has(x.id) ? 'checked' : ''}><span>${esc(REGIOES[x.regiao] || x.regiao)} · ${new Date(x.realizado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}<br><small class="muted">D ${fmt(x.resumo.D?.melhor)} · E ${fmt(x.resumo.E?.melhor)} kgf · ${x.resumo.assimetria == null ? '—' : fmt(x.resumo.assimetria) + '%'}</small></span></label>`).join('')}</div>`).join('')}</div><div class="row end" style="margin-top:16px"><button type="button" class="btn ghost" data-x>Cancelar</button><button type="button" class="btn primary" data-ok>Gerar PDF</button></div></div>`;
     document.body.appendChild(d);
     const box = k => [...d.querySelectorAll(`input[data-d="${k}"]`)];
     d.querySelectorAll('input[data-dia]').forEach(h => h.onchange = () => {
@@ -470,7 +470,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261217n';
+const VERSAO = '20261217s';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -487,14 +487,35 @@ async function imprime(s) {
   return baixaPDF(relatorioHTML(s, rows), `Dinamometria ${s.patients?.nome || 'paciente'} ${data}`);
 }
 
-// Relatório do paciente: uma página por medida escolhida (dias e grupos musculares), sem histórico
+// Relatório do paciente: página 1 com o resumo (evolução por grupo muscular entre as medidas escolhidas); nas seguintes, uma página por medida, sem histórico
+const MAX_RESUMO = 12;
+function resumoPacienteHTML(p, sel, completas) {
+  const dia = t => new Date(t).toLocaleDateString('en-CA'), ult = completas[completas.length - 1];
+  const dd = t => new Date(t).toLocaleDateString('pt-BR'), ini = sel[0].realizado_em, fim = sel[sel.length - 1].realizado_em;
+  const grupos = [...new Set(sel.map(x => x.regiao))];
+  const nPts = g => Math.min(MAX_RESUMO, sel.filter(x => x.regiao === g && x.resumo.D?.melhor > 0 && x.resumo.E?.melhor > 0).length), ultGraf = grupos.map(nPts).map(n => n > 1).lastIndexOf(true);
+  const blocos = grupos.map((g, i) => {
+    const todos = sel.filter(x => x.regiao === g).map(x => { const r = x.resumo, D = r.D?.melhor, E = r.E?.melhor;
+      return D > 0 && E > 0 ? { id: x.id, t: x.realizado_em, D, E, ass: r.assimetria, fraco: r.fraco, classe: r.classe_fraco || classify(r.assimetria) } : null; }).filter(Boolean);
+    const rows = todos.slice(-MAX_RESUMO); rows.forEach(r => { r.hora = rows.filter(o => dia(o.t) === dia(r.t)).length > 1; });
+    const u = rows[rows.length - 1];
+    const tab = rows.length ? `<table class="rp-tab rp-hist"><tbody><tr><th>Data</th>${rows.map(d => `<th>${new Date(d.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}${d.hora ? '<br>' + new Date(d.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</th>`).join('')}</tr><tr><th>Direito (kgf)</th>${rows.map(d => `<td>${fmt(d.D)}</td>`).join('')}</tr><tr><th>Esquerdo (kgf)</th>${rows.map(d => `<td>${fmt(d.E)}</td>`).join('')}</tr><tr><th>Assimetria</th>${rows.map(d => `<td><span class="chip ${d.classe}">${fmt(d.ass)}%</span></td>`).join('')}</tr></tbody></table>` : '<p class="rp-nota">Sem medidas dos dois lados neste grupo.</p>';
+    return `<div class="rp-card"><div class="row between"><h2>${esc(REGIOES[g] || g)}</h2>${u ? `<span class="chip ${u.classe}">Última: ${fmt(u.ass)}%${u.fraco && u.classe !== 'verde' ? ' · ' + (u.fraco === 'D' ? 'direito' : 'esquerdo') + ' mais fraco' : ''}</span>` : ''}</div>${rows.length > 1 ? (i === ultGraf ? histSVG(rows, 760) : histSVG(rows, 760).replace(/<div class="legend">[\s\S]*$/, '')) : ''}${tab}${todos.length > rows.length ? `<p class="rp-nota">Mostrando as ${MAX_RESUMO} medidas mais recentes deste grupo.</p>` : ''}</div>`;
+  }).join('');
+  const peso = ult.peso_kg ? +ult.peso_kg : null;
+  return `<div class="rp-page">
+  <header class="rp-head"><img src="brand/FisiOS_Principal_Azul.svg" alt="FisiOS" width="120" height="47"><div><b>Relatório do paciente</b><span>Dinamômetro FisiOS</span></div></header>
+  <div class="rp-pac"><div><h1>${esc(p.nome)}</h1><p>${[p.sexo && SEXO[p.sexo], ult.idade != null && ult.idade + ' anos', peso && fmt(peso) + ' kg'].filter(Boolean).join(' · ') || 'Dados do paciente não informados'}</p></div>
+    <dl><div><dt>Período</dt><dd>${dd(ini) === dd(fim) ? dd(ini) : dd(ini) + ' a ' + dd(fim)}</dd></div><div><dt>Dinamometrias</dt><dd>${sel.length}</dd></div><div><dt>Grupos musculares</dt><dd>${grupos.length}</dd></div></dl></div>
+  <div class="rp-resumo"><h2 style="margin:0 0 4px">Resumo e evolução</h2><p class="rp-nota" style="margin:0 0 10px">Melhor medida de cada lado em cada dinamometria. As medidas completas, com curvas de força, estão nas páginas seguintes.</p>${blocos}</div>
+  <footer class="rp-foot">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Força isométrica por célula de carga; interprete junto à avaliação clínica.</footer></div>`;
+}
+
 async function imprimePaciente(p, ss) {
   const sel = await escolheDias(ss); if (!sel) return;
   toast('Gerando o PDF...');
-  const completas = await Promise.all(sel.map(x => db.sessions.get(x.id))), paginas = [];
-  for (const x of completas) {
-    paginas.push(relatorioHTML(x, [], true));
-  }
+  const completas = await Promise.all(sel.map(x => db.sessions.get(x.id)));
+  const paginas = [resumoPacienteHTML(p, sel, completas), ...completas.map(x => relatorioHTML(x, [], true))];
   const hoje = new Date().toLocaleDateString('pt-BR').replaceAll('/', '-');
   return baixaPDF(`<section class="report" id="relatorio">${paginas.join('')}</section>`, `Relatório ${p.nome} ${hoje}`);
 }
@@ -510,7 +531,7 @@ async function baixaPDF(html, arquivo) {
     if (!window.html2pdf) await carrega(`vendor/html2pdf.bundle.min.js?v=${VERSAO}`);
     inlineSvg(el);
     await window.html2pdf().set({ margin: 10, filename: arquivo + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#fff' },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.rp-head', '.rp-pac', '.rp-top', '.rp-tab', '.rp-graf', '.rp-foot'] } }).from(el).save();
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.rp-head', '.rp-pac', '.rp-top', '.rp-tab', '.rp-graf', '.rp-card', '.rp-foot'] } }).from(el).save();
     w.remove(); toast('PDF baixado.');
   } catch (e) {
     el.classList.remove('cap'); document.body.appendChild(el); w.remove();
@@ -522,7 +543,8 @@ async function baixaPDF(html, arquivo) {
 }
 
 async function sessao(v, id) {
-  const s = await db.sessions.get(id);
+  const s = await db.sessions.get(id).catch(() => null);
+  if (!s) { toast('Dinamometria não encontrada.', true); location.hash = '#/historico'; return; }
   const em = (s.resumo || {}).status === 'em_andamento';
   v.innerHTML = `${topo('Resultado', '', `<button class="btn" data-act="pdf">${ico('print')}Gerar PDF</button>${em ? '<button class="btn primary" data-act="cont">Continuar medição</button>' : ''}<details class="menu"><summary class="btn ghost ico" aria-label="Mais ações">${ico('more')}</summary><div><button class="btn ghost danger" data-act="del">Excluir dinamometria</button></div></details>`)}${resultadoHTML(s)}`;
   ligaResultado(s);
