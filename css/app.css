@@ -175,6 +175,8 @@ dialog::backdrop{background:#0b1f4f80}
 
 /* relatório em PDF: some na tela, vira a única coisa impressa */
 .report{display:none}
+.report.cap .dif{display:inline-block;text-align:center}.report.cap .dif b,.report.cap .dif small{display:inline}
+.report.cap{display:block;width:718px;font-size:11px;background:#fff;color:var(--tx)}
 @media print{
   @page{size:A4;margin:10mm}
   html,body{background:#fff!important;font-size:11px}
@@ -189,7 +191,7 @@ dialog::backdrop{background:#0b1f4f80}
 .rp-pac p{margin:2px 0 0;color:var(--mut);font-size:.95rem}
 .rp-pac dl{display:flex;gap:18px;margin:0}.rp-pac dt{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}.rp-pac dd{margin:2px 0 0;font-weight:700;font-size:.88rem}
 .rp-top{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;break-inside:avoid}
-.rp-fig{border:1px solid var(--line);border-radius:14px;padding:10px 12px}.rp-fig svg.body{display:block;width:58%;max-width:none;height:auto;margin:0 auto}
+.rp-fig{border:1px solid var(--line);border-radius:14px;padding:10px 12px}.rp-fig{text-align:center}.rp-fig svg.body{display:inline-block;vertical-align:top;width:58%;max-width:none;height:auto;margin:0}.rp-fig .legend{text-align:left}
 .rp-fig .legend{font-size:.68rem;margin-top:6px}
 .rp-kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rp-kpis .kpi{padding:10px}.rp-kpis .kpi b{font-size:1.25rem}.rp-kpis .kpi span{font-size:.7rem}
 .rp-int{grid-column:1/-1;margin:2px 0 0;padding:9px 12px;border-radius:12px;font-weight:600;font-size:.85rem;background:var(--ceu)}

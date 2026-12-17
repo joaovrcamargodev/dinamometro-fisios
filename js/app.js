@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js';
-import * as ble from './ble.js';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js';
-import { bodySVG, legendHTML, curvesSVG, histSVG } from './body.js';
+import { db, auth, LOCAL } from './data.js?v=20261216c';
+import * as ble from './ble.js?v=20261216c';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261216c';
+import { bodySVG, legendHTML, curvesSVG, histSVG } from './body.js?v=20261216c';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -399,14 +399,39 @@ function relatorioHTML(s, rows) {
 </section>`;
 }
 
+const VERSAO = '20261216c';
+const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
+// html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
+function inlineSvg(raiz) {
+  const props = ['fill', 'stroke', 'stroke-width', 'stroke-linejoin', 'stroke-linecap', 'opacity', 'font-size', 'font-family', 'font-weight', 'text-anchor'];
+  raiz.querySelectorAll('svg').forEach(v => { const r = v.getBoundingClientRect(); v.setAttribute('width', r.width.toFixed(1)); v.setAttribute('height', r.height.toFixed(1)); });
+  raiz.querySelectorAll('svg *').forEach(e => { const c = getComputedStyle(e); props.forEach(p => e.style.setProperty(p, c.getPropertyValue(p))); });
+}
+
+// Baixa o relatório como PDF direto (sem abrir a janela de impressão). Se não der, cai na impressão.
 async function imprime(s) {
   const o = $('#obs'); if (o) { o.blur(); s = { ...s, observacoes: o.value }; }
   const rows = await histRows(s).catch(() => []);
-  document.getElementById('relatorio')?.remove();
-  document.body.insertAdjacentHTML('beforeend', relatorioHTML(s, rows));
-  const t = document.title; document.title = `Dinamometria ${s.patients?.nome || ''} ${new Date(s.realizado_em).toLocaleDateString('pt-BR').replaceAll('/', '-')}`.trim();
-  addEventListener('afterprint', () => { document.title = t; document.getElementById('relatorio')?.remove(); }, { once: true });
-  setTimeout(() => print(), 150);
+  document.getElementById('relwrap')?.remove(); document.getElementById('relatorio')?.remove();
+  const w = document.createElement('div'); w.id = 'relwrap'; w.style.cssText = 'position:fixed;left:-10000px;top:0';
+  w.innerHTML = relatorioHTML(s, rows); document.body.appendChild(w);
+  const el = w.firstElementChild, data = new Date(s.realizado_em).toLocaleDateString('pt-BR').replaceAll('/', '-');
+  const arquivo = `Dinamometria ${s.patients?.nome || 'paciente'} ${data}`.replace(/[^\p{L}\p{N} ._-]/gu, '').trim();
+  toast('Gerando o PDF...');
+  try {
+    el.classList.add('cap'); await document.fonts.ready;
+    if (!window.html2pdf) await carrega(`vendor/html2pdf.bundle.min.js?v=${VERSAO}`);
+    inlineSvg(el);
+    await window.html2pdf().set({ margin: 10, filename: arquivo + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#fff' },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.rp-head', '.rp-pac', '.rp-top', '.rp-tab', '.rp-graf', '.rp-foot'] } }).from(el).save();
+    w.remove(); toast('PDF baixado.');
+  } catch (e) {
+    el.classList.remove('cap'); document.body.appendChild(el); w.remove();
+    toast('Não consegui gerar o arquivo. Abrindo a impressão.');
+    const t = document.title; document.title = arquivo;
+    addEventListener('afterprint', () => { document.title = t; document.getElementById('relatorio')?.remove(); }, { once: true });
+    setTimeout(() => print(), 150);
+  }
 }
 
 async function sessao(v, id) {
