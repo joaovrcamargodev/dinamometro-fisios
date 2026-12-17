@@ -392,8 +392,8 @@ function relatorioHTML(s, rows) {
   <table class="rp-tab"><thead><tr><th>Lado</th>${Array.from({ length: n }, (_, i) => `<th>Medida ${i + 1}</th>`).join('')}<th>Melhor</th><th>Média</th><th>kgf/kg</th><th>Diferença de força</th></tr></thead><tbody>${linha('D')}${linha('E')}</tbody></table>
   <p class="rp-nota">A diferença mostra quanto o lado mais fraco tem a menos de força que o mais forte, comparando a melhor medida de cada lado. Até 10% é esperado, de 10 a 20% pede atenção e acima de 20% é assimetria alta. 1 kgf = ${fmt(G, 2)} N.</p>
   <div class="rp-graf">${curvas ? `<div><h2>Curvas de força</h2>${curvas}<p class="rp-nota">Melhor medida de cada lado.</p></div>` : ''}
-    ${rows.length > 1 ? `<div><h2>Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h2>${histSVG(rows)}</div>` : ''}</div>
-  ${rows.length > 1 ? `<table class="rp-tab rp-hist"><thead><tr><th>Data</th><th>Direito (kgf)</th><th>Esquerdo (kgf)</th><th>Assimetria</th></tr></thead><tbody>${rows.slice().reverse().map(d => `<tr><td>${new Date(d.t).toLocaleDateString('pt-BR')}</td><td>${fmt(d.D)}</td><td>${fmt(d.E)}</td><td><span class="chip ${d.classe}">${fmt(d.ass)}%</span></td></tr>`).join('')}</tbody></table>` : ''}
+    ${rows.length ? `<div><h2>Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h2>${histSVG(rows)}</div>` : ''}</div>
+  ${rows.length ? `<table class="rp-tab rp-hist"><thead><tr><th>Data</th><th>Direito (kgf)</th><th>Esquerdo (kgf)</th><th>Assimetria</th></tr></thead><tbody>${rows.slice().reverse().map(d => `<tr><td>${new Date(d.t).toLocaleDateString('pt-BR')}</td><td>${fmt(d.D)}</td><td>${fmt(d.E)}</td><td><span class="chip ${d.classe}">${fmt(d.ass)}%</span></td></tr>`).join('')}</tbody></table>` : ''}
   ${obs ? `<h2>Observações</h2><p class="rp-obs">${esc(obs)}</p>` : ''}
   <footer class="rp-foot">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Valores de força isométrica medidos por célula de carga. Interprete junto à avaliação clínica.</footer>
 </section>`;
