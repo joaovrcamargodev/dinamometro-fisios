@@ -1,11 +1,11 @@
-import { db, auth, LOCAL } from './data.js?v=20261217d';
-import * as ble from './ble.js?v=20261217d';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217d';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217d';
+import { db, auth, LOCAL } from './data.js?v=20261217e';
+import * as ble from './ble.js?v=20261217e';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217e';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217e';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pillX = sum => sum.assimetria == null ? null : sum.fraco ? { [sum.fraco]: '−' + fmt(sum.assimetria) + '%', [sum.fraco === 'D' ? 'E' : 'D']: '+ forte' } : { D: '0%', E: '0%' };
+const pillX = sum => sum.assimetria != null && sum.fraco ? { [sum.fraco]: '−' + fmt(sum.assimetria) + '%' } : null;
 const fmt = (v, d = 1) => v == null || isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', ',');
 const SEXO = { M: 'Masculino', F: 'Feminino' };
 const dt = s => new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -410,7 +410,7 @@ function relatorioHTML(s, rows) {
 </section>`;
 }
 
-const VERSAO = '20261217d';
+const VERSAO = '20261217e';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {

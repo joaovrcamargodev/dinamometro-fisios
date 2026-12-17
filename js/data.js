@@ -1,5 +1,5 @@
 // Camada de dados. Padrão: Supabase (banco na nuvem, por usuário). Com ?local=1 usa o navegador (só para demonstração e testes).
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261217d';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261217e';
 
 export const LOCAL = new URLSearchParams(location.search).has('local') || !SUPABASE_URL;
 

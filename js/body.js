@@ -1,4 +1,4 @@
-import { ANT, POST } from './bodydata.js?v=20261217d';
+import { ANT, POST } from './bodydata.js?v=20261217e';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
@@ -24,8 +24,10 @@ function vista(dados, alvo, ladoE, ladoD, cls, dx, vals) {
       }
     }
   }
-  const pill = (pos, lado) => { const v = f1(vals[lado]), fs = v.length > 4 ? 62 : 76, x = pos === 'L' ? 112 : 888;
-    return `<g transform="translate(${x} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})"><rect x="-100" y="-130" width="200" height="330" rx="44" fill="${cls && cls[lado] ? COR[cls[lado]] : '#5b6b8c'}"/><text y="-62" text-anchor="middle" class="pl">${lado}</text><text y="22" text-anchor="middle" class="pv" style="font-size:${fs}px">${v}</text><text y="84" text-anchor="middle" class="pk2">kgf</text><line x1="-70" x2="70" y1="112" y2="112" stroke="#fff" stroke-opacity=".5" stroke-width="4"/><text y="172" text-anchor="middle" class="pa">${vals.x?.[lado] ?? ''}</text></g>`; };
+  const pill = (pos, lado) => { const v = f1(vals[lado]), fs = v.length > 4 ? 62 : 76, x = pos === 'L' ? 112 : 888, c = cls && cls[lado] ? COR[cls[lado]] : '#5b6b8c';
+    const extra = vals.x?.[lado], soft = vals.x && !extra, t = soft ? `style="fill:${c}"` : '';
+    const rect = soft ? `<rect x="-96" y="-126" width="192" height="252" rx="44" fill="#fff" stroke="${c}" stroke-width="8"/>` : `<rect x="-100" y="-130" width="200" height="${extra ? 330 : 260}" rx="44" fill="${c}"/>`;
+    return `<g transform="translate(${x} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})">${rect}<text y="-62" text-anchor="middle" class="pl" ${t}>${lado}</text><text y="22" text-anchor="middle" class="pv" style="font-size:${fs}px;${soft ? 'fill:' + c : ''}">${v}</text><text y="84" text-anchor="middle" class="pk2" ${t}>kgf</text>${extra ? `<line x1="-70" x2="70" y1="112" y2="112" stroke="#fff" stroke-opacity=".5" stroke-width="4"/><text y="172" text-anchor="middle" class="pa">${extra}</text>` : ''}</g>`; };
   const badge = (pos, lado) => ys[pos].length && vals && vals[lado] != null ? pill(pos, lado) : ys[pos].length ? `<g transform="translate(${pos === 'L' ? 70 : 930} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})"><circle r="44" class="badge"/><text y="16" text-anchor="middle">${lado}</text></g>` : '';
   return `<g transform="translate(${dx} 0)">${g}${badge('L', ladoE)}${badge('R', ladoD)}</g>`;
 }
