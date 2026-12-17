@@ -1,4 +1,4 @@
-import { ANT, POST } from './bodydata.js?v=20261217b';
+import { ANT, POST } from './bodydata.js?v=20261217c';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
@@ -12,7 +12,7 @@ const REGIAO = {
 };
 const cy = p => { const v = p.split(' ').map(Number); let s = 0, n = 0; for (let i = 1; i < v.length; i += 2) { s += v[i]; n++; } return s / n; };
 
-function vista(dados, alvo, ladoE, ladoD, cls, dx) {
+function vista(dados, alvo, ladoE, ladoD, cls, dx, vals) {
   const sel = new Set(alvo || []);
   let g = '', ys = { L: [], R: [] };
   for (const [nome, lados] of Object.entries(dados)) {
@@ -24,15 +24,17 @@ function vista(dados, alvo, ladoE, ladoD, cls, dx) {
       }
     }
   }
-  const badge = (pos, lado) => ys[pos].length ? `<g transform="translate(${pos === 'L' ? 70 : 930} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})"><circle r="44" class="badge"/><text y="16" text-anchor="middle">${lado}</text></g>` : '';
+  const pill = (pos, lado) => { const v = f1(vals[lado]), fs = v.length > 4 ? 62 : 76, x = pos === 'L' ? 112 : 888;
+    return `<g transform="translate(${x} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})"><rect x="-100" y="-130" width="200" height="260" rx="44" fill="${cls && cls[lado] ? COR[cls[lado]] : '#5b6b8c'}"/><text y="-62" text-anchor="middle" class="pl">${lado}</text><text y="22" text-anchor="middle" class="pv" style="font-size:${fs}px">${v}</text><text y="84" text-anchor="middle" class="pk2">kgf</text></g>`; };
+  const badge = (pos, lado) => ys[pos].length && vals && vals[lado] != null ? pill(pos, lado) : ys[pos].length ? `<g transform="translate(${pos === 'L' ? 70 : 930} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})"><circle r="44" class="badge"/><text y="16" text-anchor="middle">${lado}</text></g>` : '';
   return `<g transform="translate(${dx} 0)">${g}${badge('L', ladoE)}${badge('R', ladoD)}</g>`;
 }
 
 // regiao: quadriceps|posterior|panturrilha|adutores|abdutores; cls: {D:'verde'|..., E:...}
-export function bodySVG(regiao, cls) {
+export function bodySVG(regiao, cls, vals) {
   const r = REGIAO[regiao] || {};
   return `<svg class="body" viewBox="0 0 2000 2090" role="img" aria-label="Figura com a região avaliada em cada lado">
-    ${vista(ANT, r.ant, 'D', 'E', cls, 0)}${vista(POST, r.post, 'E', 'D', cls, 1000)}
+    ${vista(ANT, r.ant, 'D', 'E', cls, 0, vals)}${vista(POST, r.post, 'E', 'D', cls, 1000, vals)}
     <text x="500" y="2070" class="cap" text-anchor="middle">Frente</text><text x="1500" y="2070" class="cap" text-anchor="middle">Costas</text>
   </svg>`;
 }
