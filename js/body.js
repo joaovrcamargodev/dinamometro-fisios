@@ -45,7 +45,7 @@ export function legendHTML() {
 }
 
 const f1 = v => (+v).toFixed(1).replace('.', ',');
-const eixo = v => v >= 10 || v === 0 ? v.toFixed(0) : f1(v);
+const eixo = (v, m) => m >= 10 ? v.toFixed(0) : f1(v);
 
 // Curvas força x tempo das medidas escolhidas, alinhadas no início do esforço
 export function curvesSVG(meds) {
@@ -57,7 +57,7 @@ export function curvesSVG(meds) {
   fmax *= 1.1;
   const X = t => ml + Math.max(0, t + 0.25) / (tmax + 0.25) * (W - ml - mr), Y = f => H - mb - f / fmax * (H - mb - mt);
   let g = '';
-  for (let i = 0; i <= 4; i++) { const v = fmax * i / 4, y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="gl"/><text x="${ml - 6}" y="${y + 4}" text-anchor="end" class="ax">${eixo(v)}</text>`; }
+  for (let i = 0; i <= 4; i++) { const v = fmax * i / 4, y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="gl"/><text x="${ml - 6}" y="${y + 4}" text-anchor="end" class="ax">${eixo(v, fmax)}</text>`; }
   for (let i = 0; i <= 4; i++) { const t = tmax * i / 4; g += `<text x="${Math.min(X(t), W - 14)}" y="${H - 8}" text-anchor="middle" class="ax">${f1(t)} s</text>`; }
   for (const m of cs) g += `<polyline fill="none" class="cv ${m.lado}" points="${m.curva.map(([t, f]) => `${X(t).toFixed(1)},${Y(f).toFixed(1)}`).join(' ')}"/>`;
   return `<svg class="curves" viewBox="0 0 ${W} ${H}" role="img" aria-label="Curvas de força">${g}</svg>
@@ -71,7 +71,7 @@ export function histSVG(rows) {
   const fmax = Math.max(1, ...rows.flatMap(r => [r.D, r.E])) * 1.1;
   const Y = v => H - mb - v / fmax * (H - mb - mt), slot = (W - ml - mr) / n, bw = Math.min(26, slot / 2 - 3);
   let g = '';
-  for (let i = 0; i <= 4; i++) { const v = fmax * i / 4, y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="gl"/><text x="${ml - 6}" y="${y + 4}" text-anchor="end" class="ax">${eixo(v)}</text>`; }
+  for (let i = 0; i <= 4; i++) { const v = fmax * i / 4, y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="gl"/><text x="${ml - 6}" y="${y + 4}" text-anchor="end" class="ax">${eixo(v, fmax)}</text>`; }
   rows.forEach((r, i) => {
     const cx = ml + slot * (i + .5), cor = l => r.fraco === l ? (r.classe === 'verde' ? CLARO : COR[r.classe]) : COR.verde;
     for (const [l, x, v] of [['D', cx - bw - 1, r.D], ['E', cx + 1, r.E]])
