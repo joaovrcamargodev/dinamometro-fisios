@@ -1,4 +1,4 @@
-import { ANT, POST } from './bodydata.js?v=20261217f';
+import { ANT, POST } from './bodydata.js?v=20261217i';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
@@ -89,10 +89,10 @@ export function ligaCurvas(box) {
   svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') tip.setAttribute('visibility', 'hidden'); });
 }
 
-export function curvesSVG(meds) {
+export function curvesSVG(meds, opt = {}) {
   const cs = meds.filter(m => Array.isArray(m.curva) && m.curva.length > 2);
   if (!cs.length) return '';
-  const W = 420, H = 250, ml = 34, mb = 28, mt = 10, mr = 10;
+  const W = opt.W || 420, H = opt.H || 250, ml = 34, mb = 28, mt = opt.rotulos ? 22 : 10, mr = 10;
   let tmax = 1, fmax = 1;
   for (const m of cs) for (const [t, f] of m.curva) { if (t > tmax) tmax = t; if (f > fmax) fmax = f; }
   fmax *= 1.1;
@@ -104,6 +104,10 @@ export function curvesSVG(meds) {
   for (const m of cs) {
     const fim = m.curva[m.curva.length - 1][0];
     for (let t = 0.5; t <= fim + 1e-6; t += 0.5) { const v = valorEm(m.curva, t); if (v != null) g += `<circle cx="${X(t).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.6" class="pt ${m.lado}"/>`; }
+    if (opt.rotulos) for (let t = 0.5; t <= fim + 1e-6; t += 0.5) {
+      const v = valorEm(m.curva, t), o = cs.find(x => x !== m), vo = o ? valorEm(o.curva, t) : null;
+      if (v != null) g += `<text x="${X(t).toFixed(1)}" y="${(Y(v) + (vo != null && vo > v ? 15 : -8)).toFixed(1)}" text-anchor="middle" class="pv2 ${m.lado}">${f1(v)}</text>`;
+    }
     const [tp, fp] = m.curva.reduce((a, p) => p[1] > a[1] ? p : a);
     g += `<circle cx="${X(tp).toFixed(1)}" cy="${Y(fp).toFixed(1)}" r="6" class="pk ${m.lado}"/><text x="${Math.min(Math.max(X(tp), ml + 14), W - 22).toFixed(1)}" y="${(Y(fp) - 11).toFixed(1)}" text-anchor="middle" class="pkt ${m.lado}">${f1(fp)}</text>`;
   }
@@ -115,10 +119,10 @@ export function curvesSVG(meds) {
 
 // Histórico: barras D e E por data. rows = [{t, D, E, ass, fraco, classe}] do mais antigo ao mais novo
 const CLARO = '#8fd6a8', TXT = { verde: '#1b6a3d', amarelo: '#6e5100', vermelho: '#9a2222' };
-export function histSVG(rows) {
-  const W = 420, H = 260, ml = 34, mb = 40, mt = 36, mr = 6, n = rows.length;
+export function histSVG(rows, W = 420) {
+  const H = 260, ml = 34, mb = 40, mt = 36, mr = 6, n = rows.length;
   const fmax = Math.max(1, ...rows.flatMap(r => [r.D, r.E])) * 1.1;
-  const Y = v => H - mb - v / fmax * (H - mb - mt), slot = (W - ml - mr) / n, bw = Math.min(26, slot / 2 - 3);
+  const Y = v => H - mb - v / fmax * (H - mb - mt), slot = (W - ml - mr) / n, bw = Math.min(W > 420 ? 38 : 26, slot / 2 - 3);
   let g = '';
   for (let i = 0; i <= 4; i++) { const v = fmax * i / 4, y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="gl"/><text x="${ml - 6}" y="${y + 4}" text-anchor="end" class="ax">${eixo(v, fmax)}</text>`; }
   rows.forEach((r, i) => {
