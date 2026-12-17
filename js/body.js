@@ -1,4 +1,4 @@
-import { ANT, POST } from './bodydata.js?v=20261217e';
+import { ANT, POST } from './bodydata.js?v=20261217f';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
@@ -125,8 +125,9 @@ export function histSVG(rows) {
     const cx = ml + slot * (i + .5), cor = l => r.fraco === l ? (r.classe === 'verde' ? CLARO : COR[r.classe]) : COR.verde;
     for (const [l, x, v] of [['D', cx - bw - 1, r.D], ['E', cx + 1, r.E]])
       g += `<rect x="${x}" y="${Y(v)}" width="${bw}" height="${H - mb - Y(v)}" rx="3" fill="${cor(l)}"/><text x="${x + bw / 2}" y="${Y(v) - 4}" text-anchor="middle" class="ax">${f1(v)}</text><text x="${x + bw / 2}" y="${H - mb + 12}" text-anchor="middle" class="ax">${l}</text>`;
-    g += `<text x="${cx}" y="14" text-anchor="middle" class="ax" style="fill:${TXT[r.classe]};font-weight:700;font-size:13px">${f1(r.ass)}%</text>`
-      + `<text x="${cx}" y="${H - 6}" text-anchor="middle" class="ax">${new Date(r.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</text>`;
+    g += `<rect x="${cx - slot / 2}" y="0" width="${slot}" height="${H}" fill="transparent" data-sid="${r.id}" style="cursor:pointer"/><text x="${cx}" y="14" text-anchor="middle" class="ax" style="fill:${TXT[r.classe]};font-weight:700;font-size:13px">${f1(r.ass)}%</text>`
+      + `<text x="${cx}" y="${H - (r.hora ? 15 : 6)}" text-anchor="middle" class="ax">${new Date(r.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</text>`
+      + (r.hora ? `<text x="${cx}" y="${H - 3}" text-anchor="middle" class="ax">${new Date(r.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</text>` : '');
   });
   return `<svg class="curves" viewBox="0 0 ${W} ${H}" role="img" aria-label="Histórico de força por data">${g}</svg>
     <div class="legend"><span><i style="background:${COR.verde}"></i>Lado mais forte</span><span><i style="background:${CLARO}"></i>Mais fraco, até 10%</span><span><i style="background:${COR.amarelo}"></i>10 a 20%</span><span><i style="background:${COR.vermelho}"></i>Acima de 20%</span></div>

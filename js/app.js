@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261217e';
-import * as ble from './ble.js?v=20261217e';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217e';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217e';
+import { db, auth, LOCAL } from './data.js?v=20261217f';
+import * as ble from './ble.js?v=20261217f';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217f';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217f';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -218,7 +218,7 @@ async function perfil(v, id) {
     <div id="evo"></div>
     <div class="card"><h2 style="margin-bottom:12px">Histórico de dinamometrias</h2><div class="list">${ss.map(lin).join('') || '<div class="empty">Nenhuma dinamometria deste paciente ainda.</div>'}</div></div>`;
   for (const rg of [...new Set(ss.filter(x => x.resumo?.status === 'finalizada').map(x => x.regiao))]) {
-    histRows({ patient_id: id, regiao: rg }).then(rows => { if (rows.length && $('#evo')) $('#evo').insertAdjacentHTML('beforeend', `<div class="card" style="margin-bottom:14px"><h2 style="margin-bottom:8px">Evolução: ${esc(REGIOES[rg] || rg)}</h2>${histSVG(rows)}</div>`); });
+    histRows({ patient_id: id, regiao: rg }).then(rows => { rows = rows.slice(-MAX_EVO); if (rows.length && $('#evo')) $('#evo').insertAdjacentHTML('beforeend', `<div class="card" style="margin-bottom:14px"><h2 style="margin-bottom:8px">Evolução: ${esc(REGIOES[rg] || rg)}</h2>${histSVG(rows)}</div>`); });
   }
   acoes(v, { edit: () => dialogPaciente(p, () => perfil(v, id)), medir: () => { wiz = { step: 2, patient: p }; location.hash = '#/medir'; } });
 }
@@ -359,21 +359,41 @@ function ligaResultado(s) {
     $('#cvD').onchange = $('#cvE').onchange = mostra; mostra();
   }
   histRows(s).then(rows => {
-    const box = $('#hist'); if (box && rows.length) box.innerHTML = `<div class="card"><h3 style="margin-bottom:8px">Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h3>${rows.length < 2 ? '<p class="muted small" style="margin:0 0 8px">Repita o teste em outra data para ver a evolução.</p>' : ''}${histSVG(rows)}${(() => { const m = mediana(rows.flatMap(r => [r.D, r.E])), x = rows.find(r => rows.length >= 3 && Math.max(r.D, r.E) > 3 * m); return x ? `<p class="muted small" style="margin:8px 0 0">Valor muito acima dos demais em ${new Date(x.t).toLocaleDateString('pt-BR')}. Confira a medida no histórico.</p>` : ''; })()}</div>`;
+    rows = rows.slice(-MAX_EVO); const box = $('#hist'); if (box && rows.length) box.innerHTML = `<div class="card"><h3 style="margin-bottom:8px">Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h3>${rows.length < 2 ? '<p class="muted small" style="margin:0 0 8px">Repita o teste em outra data para ver a evolução.</p>' : ''}${histSVG(rows)}${(() => { const m = mediana(rows.flatMap(r => [r.D, r.E])), x = rows.find(r => rows.length >= 3 && Math.max(r.D, r.E) > 3 * m); return x ? `<p class="muted small" style="margin:8px 0 0">Valor muito acima dos demais em ${new Date(x.t).toLocaleDateString('pt-BR')}. Confira a medida no histórico.</p>` : ''; })()}</div>`;
   }).catch(() => {});
 }
 
-// Por dia e grupo muscular: maior medida de cada lado entre todas as dinamometrias do dia (8 datas mais recentes)
+// Uma linha por dinamometria finalizada do paciente e grupo muscular, da mais antiga para a mais recente
 async function histRows(s) {
-  const dias = new Map();
-  for (const x of await db.sessions.list()) {
-    if (x.patient_id !== s.patient_id || x.regiao !== s.regiao || x.resumo?.status !== 'finalizada') continue;
-    const k = new Date(x.realizado_em).toLocaleDateString('en-CA'), d = dias.get(k) || { t: x.realizado_em, D: 0, E: 0 };
-    d.D = Math.max(d.D, x.resumo.D?.melhor || 0); d.E = Math.max(d.E, x.resumo.E?.melhor || 0); if (x.realizado_em > d.t) d.t = x.realizado_em; dias.set(k, d);
-  }
-  return [...dias.values()].filter(d => d.D > 0 && d.E > 0).sort((a, b) => a.t.localeCompare(b.t)).slice(-8).map(d => {
-    const hi = Math.max(d.D, d.E), ass = (hi - Math.min(d.D, d.E)) / hi * 100;
-    return { ...d, ass, fraco: d.D === d.E ? null : d.D < d.E ? 'D' : 'E', classe: classify(ass) };
+  const rows = (await db.sessions.list()).filter(x => x.patient_id === s.patient_id && x.regiao === s.regiao && x.resumo?.status === 'finalizada' && x.resumo.D?.melhor > 0 && x.resumo.E?.melhor > 0)
+    .sort((a, b) => a.realizado_em.localeCompare(b.realizado_em)).map(x => {
+      const D = x.resumo.D.melhor, E = x.resumo.E.melhor, hi = Math.max(D, E), ass = (hi - Math.min(D, E)) / hi * 100;
+      return { id: x.id, t: x.realizado_em, D, E, ass, fraco: D === E ? null : D < E ? 'D' : 'E', classe: classify(ass) };
+    });
+  const dia = r => new Date(r.t).toLocaleDateString('en-CA');
+  rows.forEach(r => { r.hora = rows.filter(o => dia(o) === dia(r)).length > 1; });
+  return rows;
+}
+const MAX_EVO = 8;
+document.addEventListener('click', e => { const g = e.target.closest?.('[data-sid]'); if (g) location.hash = '#/sessao/' + g.dataset.sid; });
+
+// Modal do PDF: escolhe quais dinamometrias entram no gráfico de evolução (a atual sempre entra)
+function escolheEvolucao(rows, atualId) {
+  if (rows.length < 2) return Promise.resolve(rows);
+  return new Promise(res => {
+    const d = document.createElement('dialog'); let out = null;
+    let marc = new Set(rows.slice(-MAX_EVO).map(r => r.id)); marc.add(atualId);
+    const dt = r => new Date(r.t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    d.innerHTML = `<div class="dlg"><h3>Medidas no gráfico de evolução</h3><p class="muted small" style="margin:0 0 12px">Escolha até ${MAX_EVO} dinamometrias. A deste relatório sempre entra.</p><div class="pick">${rows.slice().reverse().map(r => `<label class="item"><input type="checkbox" value="${r.id}" ${marc.has(r.id) ? 'checked' : ''} ${r.id === atualId ? 'disabled' : ''}><span>${dt(r)}<br><small class="muted">D ${fmt(r.D)} · E ${fmt(r.E)} kgf · ${fmt(r.ass)}%</small></span></label>`).join('')}</div><div class="row end" style="margin-top:16px"><button type="button" class="btn ghost" data-x>Cancelar</button><button type="button" class="btn primary" data-ok>Gerar PDF</button></div></div>`;
+    document.body.appendChild(d);
+    d.querySelectorAll('input').forEach(i => i.onchange = () => {
+      const n = d.querySelectorAll('input:checked').length;
+      if (n > MAX_EVO) { i.checked = false; toast(`No máximo ${MAX_EVO} medidas`); }
+    });
+    d.querySelector('[data-x]').onclick = () => d.close();
+    d.querySelector('[data-ok]').onclick = () => { const ids = new Set([...d.querySelectorAll('input:checked')].map(i => i.value)); ids.add(atualId); out = rows.filter(r => ids.has(r.id)); d.close(); };
+    d.addEventListener('close', () => { d.remove(); res(out); });
+    d.showModal();
   });
 }
 
@@ -410,7 +430,7 @@ function relatorioHTML(s, rows) {
 </section>`;
 }
 
-const VERSAO = '20261217e';
+const VERSAO = '20261217f';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -422,7 +442,8 @@ function inlineSvg(raiz) {
 // Baixa o relatório como PDF direto (sem abrir a janela de impressão). Se não der, cai na impressão.
 async function imprime(s) {
   const o = $('#obs'); if (o) { o.blur(); s = { ...s, observacoes: o.value }; }
-  const rows = await histRows(s).catch(() => []);
+  let rows = await histRows(s).catch(() => []);
+  rows = await escolheEvolucao(rows, s.id); if (!rows) return;
   document.getElementById('relwrap')?.remove(); document.getElementById('relatorio')?.remove();
   const w = document.createElement('div'); w.id = 'relwrap'; w.style.cssText = 'position:fixed;left:-10000px;top:0';
   w.innerHTML = relatorioHTML(s, rows); document.body.appendChild(w);

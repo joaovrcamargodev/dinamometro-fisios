@@ -312,3 +312,5 @@ svg.curves .pkt{font-size:12px;font-weight:800}svg.curves .pkt.D{fill:var(--cD)}
 .top:has(.btn.ico[data-act="cancela"]) .acts{width:auto;left:auto}
 svg.body .pl,svg.body .pv,svg.body .pk2{fill:#fff;font-family:Inter,sans-serif}svg.body .pl{font-weight:800;font-size:56px}svg.body .pv{font-weight:800;font-family:'Plus Jakarta Sans',Inter,sans-serif}svg.body .pk2{font-weight:600;font-size:44px}
 svg.body .pa{fill:#fff;font:800 50px Inter,sans-serif}
+.pick{max-height:50vh;overflow:auto;display:grid;gap:8px}.pick .item{display:flex;gap:12px;align-items:center;padding:10px 12px;cursor:pointer}.pick input{width:20px;height:20px;flex:none}
+.pick .item{justify-content:flex-start;text-align:left}.pick .item span{flex:1}
