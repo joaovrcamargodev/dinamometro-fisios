@@ -1,4 +1,4 @@
-import { ANT, POST } from './bodydata.js?v=20261216f';
+import { ANT, POST } from './bodydata.js?v=20261216g';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
@@ -97,6 +97,12 @@ export function curvesSVG(meds) {
   for (let i = 0; i <= 4; i++) { const v = fmax * i / 4, y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="gl"/><text x="${ml - 6}" y="${y + 4}" text-anchor="end" class="ax">${eixo(v, fmax)}</text>`; }
   for (let i = 0; i <= 4; i++) { const t = tmax * i / 4; g += `<text x="${Math.min(X(t), W - 14)}" y="${H - 8}" text-anchor="middle" class="ax">${f1(t)} s</text>`; }
   for (const m of cs) g += `<polyline fill="none" class="cv ${m.lado}" points="${m.curva.map(([t, f]) => `${X(t).toFixed(1)},${Y(f).toFixed(1)}`).join(' ')}"/>`;
+  for (const m of cs) {
+    const fim = m.curva[m.curva.length - 1][0];
+    for (let t = 0.5; t <= fim + 1e-6; t += 0.5) { const v = valorEm(m.curva, t); if (v != null) g += `<circle cx="${X(t).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.6" class="pt ${m.lado}"/>`; }
+    const [tp, fp] = m.curva.reduce((a, p) => p[1] > a[1] ? p : a);
+    g += `<circle cx="${X(tp).toFixed(1)}" cy="${Y(fp).toFixed(1)}" r="6" class="pk ${m.lado}"/><text x="${Math.min(Math.max(X(tp), ml + 14), W - 22).toFixed(1)}" y="${(Y(fp) - 11).toFixed(1)}" text-anchor="middle" class="pkt ${m.lado}">${f1(fp)}</text>`;
+  }
   const id = ++cvSeq; GEO.set(id, { cs, W, H, ml, mr, mt, mb, tmax, X, Y });
   if (GEO.size > 24) GEO.delete(GEO.keys().next().value);
   return `<svg class="curves" data-cv="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Curvas de força">${g}</svg>
