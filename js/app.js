@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261217s';
-import * as ble from './ble.js?v=20261217s';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261217s';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261217s';
+import { db, auth, LOCAL } from './data.js?v=20261218f';
+import * as ble from './ble.js?v=20261218f';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261218f';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261218f';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -172,8 +172,10 @@ const chipAssim = s => {
   if (r.status === 'em_andamento') return '<span class="chip ac">Em andamento</span>';
   return r.assimetria == null ? '<span class="chip">—</span>' : `<span class="chip ${r.classe_fraco}">${fmt(r.assimetria)}%</span>`;
 };
-const kgfDE = r => r.status === 'em_andamento' ? '' : ` · <span class="nw">D ${r.D ? fmt(r.D.melhor) : '—'} · E ${r.E ? fmt(r.E.melhor) : '—'} kgf</span>`;
-const linhaSessao = s => `<a class="item" href="#/sessao/${s.id}"><div><div class="t">${esc(s.patients?.nome || 'Paciente removido')}</div><div class="s">${esc(s.protocolo_nome)} · ${dt(s.realizado_em)}${kgfDE(s.resumo || {})}</div></div>${chipAssim(s)}</a>`;
+// Data curta para listas: sem o ano quando é o ano corrente
+const dtc = t => { const d = new Date(t); return d.toLocaleDateString('pt-BR', d.getFullYear() === new Date().getFullYear() ? { day: '2-digit', month: '2-digit' } : { day: '2-digit', month: '2-digit', year: '2-digit' }) + ', ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+const kgfDE = r => r.status === 'em_andamento' ? '' : `<span class="nw"><i class="sep"> · </i>D ${r.D ? fmt(r.D.melhor) : '—'} · E ${r.E ? fmt(r.E.melhor) : '—'} kgf</span>`;
+const linhaSessao = s => `<a class="item" href="#/sessao/${s.id}"><div><div class="t">${esc(s.patients?.nome || 'Paciente removido')}</div><div class="s">${esc(s.protocolo_nome)} · ${dtc(s.realizado_em)}${kgfDE(s.resumo || {})}</div></div>${chipAssim(s)}</a>`;
 
 async function inicio(v) {
   const ss = await db.sessions.list();
@@ -181,8 +183,8 @@ async function inicio(v) {
   v.innerHTML = `${aviso()}
   <div class="card hero"><h1>${sauda}</h1><p>Escolha o paciente e o protocolo, meça os dois lados e o relatório em PDF fica pronto no fim.</p>
     <a class="btn primary big" href="#/medir">${ico('bolt')} Iniciar dinamometria</a></div>
-  <a class="devst" href="#/ajustes"><i class="dot ${ble.state.connected ? 'on' : ''}"></i><span id="devTxt">${ble.state.connected ? 'Dinamômetro conectado' : 'Dinamômetro desconectado. Toque para conectar'}</span></a>
-  <div class="card" style="margin-top:14px"><div class="row between" style="margin-bottom:10px"><h2>Últimas dinamometrias</h2><a class="muted small" href="#/historico">Ver todas</a></div>
+  <a class="devst" href="#/ajustes"><i class="dot ${ble.state.connected ? 'on' : ''}"></i><span id="devTxt">${ble.state.connected ? 'Dinamômetro conectado' : 'Dinamômetro desconectado. Toque para conectar'}</span><span class="chv">${ico('chev')}</span></a>
+  <div class="card" style="margin-top:14px"><div class="row between" style="margin-bottom:10px"><h2>Últimas dinamometrias</h2><a class="btn ghost sm" href="#/historico">Ver todas</a></div>
     <div class="list">${ss.slice(0, 5).map(linhaSessao).join('') || '<div class="empty">Nenhuma dinamometria ainda.</div>'}</div></div>`;
 }
 
@@ -211,12 +213,12 @@ async function perfil(v, id) {
   const p = ps.find(x => x.id === id); if (!p) { location.hash = '#/pacientes'; return; }
   const ss = todas.filter(s => s.patient_id === id).sort((a, b) => b.realizado_em.localeCompare(a.realizado_em));
   const lin = s => { const r = s.resumo || {}, k = x => r[x] ? fmt(r[x].melhor) : '—', hora = new Date(s.realizado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    return `<div class="dm"><div class="dm-t"><b>${esc(REGIOES[s.regiao] || s.protocolo_nome)}</b><span>${hora}${r.status === 'em_andamento' ? '' : ` · D ${k('D')} · E ${k('E')} kgf`}</span></div>${chipAssim(s)}<a class="btn ghost ico" href="#/sessao/${s.id}" aria-label="Ver esta medida">${ico('eye')}</a></div>`; };
+    return `<div class="dm"><div class="dm-t"><b>${esc(REGIOES[s.regiao] || s.protocolo_nome)}</b><span>${hora}</span>${r.status === 'em_andamento' ? '' : `<span>D ${k('D')} · E ${k('E')} kgf</span>`}</div>${chipAssim(s)}<a class="btn ghost ico" href="#/sessao/${s.id}" aria-label="Ver esta medida">${ico('eye')}</a></div>`; };
   const dias = new Map();
   for (const x of ss) { const k = new Date(x.realizado_em).toLocaleDateString('en-CA'); (dias.get(k) || dias.set(k, []).get(k)).push(x); }
   const histDias = [...dias].map(([k, l], i) => `<details class="dia" ${i === 0 ? 'open' : ''}><summary><div><b>${new Date(k + 'T12:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}</b><span class="muted small">${l.length} dinamometria${l.length === 1 ? '' : 's'}</span></div></summary><div class="list">${l.map(lin).join('')}</div></details>`).join('');
   v.innerHTML = `${topo(esc(p.nome), [p.sexo && SEXO[p.sexo], p.idade != null && p.idade + ' anos', p.peso_kg != null && fmt(p.peso_kg) + ' kg'].filter(Boolean).join(' · ') || 'Dados não informados',
-    `<button class="btn" data-act="edit">Editar</button><button class="btn" data-act="pdfp">${ico('print')}PDF</button><button class="btn primary" data-act="medir">${ico('bolt')}Medir</button>`)}
+    `<button class="btn primary" data-act="medir">${ico('bolt')}Medir</button><button class="btn" data-act="pdfp">${ico('print')}PDF</button><details class="menu"><summary class="btn ghost ico" aria-label="Mais ações">${ico('more')}</summary><div><button class="btn ghost" data-act="edit">Editar dados</button><button class="btn ghost danger" data-act="delp">Excluir paciente</button></div></details>`)}
     <div class="kpis" style="margin-bottom:14px"><div class="kpi"><b>${ss.length}</b><span>Dinamometria${ss.length === 1 ? '' : 's'}</span></div><div class="kpi"><b>${ss[0] ? dt(ss[0].realizado_em).split(',')[0] : '—'}</b><span>Última avaliação</span></div></div>
     ${p.observacoes ? `<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Observações</h3><p style="margin:0">${esc(p.observacoes)}</p></div>` : ''}
     <div id="evo"></div>
@@ -227,7 +229,8 @@ async function perfil(v, id) {
     $('#evo').innerHTML = `<div class="card" style="margin-bottom:14px"><div class="row between" style="margin-bottom:8px;gap:10px"><h2>Evolução</h2><select id="evoSel" aria-label="Grupo muscular">${grupos.map(g => `<option value="${g}">${esc(REGIOES[g] || g)}</option>`).join('')}</select></div><div id="evoG"></div></div>`;
     $('#evoSel').onchange = e => evo(e.target.value); evo(grupos[0]);
   }
-  acoes(v, { edit: () => dialogPaciente(p, () => perfil(v, id)), pdfp: () => imprimePaciente(p, ss), medir: () => { wiz = { step: 2, patient: p }; location.hash = '#/medir'; } });
+  acoes(v, { edit: () => { $('.menu')?.removeAttribute('open'); dialogPaciente(p, () => perfil(v, id)); },
+    delp: async () => { $('.menu')?.removeAttribute('open'); if (!await confirma('Excluir paciente?', `${p.nome} e todas as dinamometrias dele serão apagados. Não dá para desfazer.`)) return; await db.patients.remove(id); toast('Paciente excluído.'); location.hash = '#/pacientes'; }, pdfp: () => imprimePaciente(p, ss), medir: () => { wiz = { step: 2, patient: p }; location.hash = '#/medir'; } });
 }
 
 async function pacientes(v) {
@@ -235,7 +238,7 @@ async function pacientes(v) {
   const desenha = () => {
     const l = ps.filter(p => p.nome.toLowerCase().includes(q.toLowerCase()));
     $('#lista').innerHTML = l.map(p => `<div class="item" data-act="abrir" data-id="${p.id}"><div><div class="t">${esc(p.nome)}</div><div class="s">${p.sexo ? SEXO[p.sexo] + ' · ' : ''}${p.idade != null ? p.idade + ' anos' : 'idade não informada'} · ${p.peso_kg != null ? fmt(p.peso_kg) + ' kg' : 'peso não informado'}</div></div>
-      <div class="acts"><button class="btn" data-act="medir" data-id="${p.id}">${ico('bolt')}Medir</button><button class="btn ghost" data-act="edit" data-id="${p.id}">Editar</button><button class="btn ghost danger" data-act="del" data-id="${p.id}">Excluir</button></div></div>`).join('')
+      <button class="btn" data-act="medir" data-id="${p.id}">${ico('bolt')}Medir</button></div>`).join('')
       || `<div class="empty">${ps.length ? 'Ninguém encontrado.' : 'Nenhum paciente cadastrado.'}</div>`;
   };
   v.innerHTML = `${topo('Pacientes', 'Cadastro de quem será avaliado', `<button class="btn primary" data-act="novo">${ico('plus')}Novo paciente</button>`)}
@@ -246,12 +249,7 @@ async function pacientes(v) {
   acoes(v, {
     abrir: b => { location.hash = '#/paciente/' + b.dataset.id; },
     novo: () => dialogPaciente(null, async () => { ps = await db.patients.list(); desenha(); }),
-    edit: b => dialogPaciente(get(b), async () => { ps = await db.patients.list(); desenha(); }),
     medir: b => { wiz = { step: 2, patient: get(b) }; location.hash = '#/medir'; },
-    del: async b => {
-      if (!await confirma('Excluir paciente?', 'O paciente e todas as dinamometrias dele serão apagados. Não dá para desfazer.')) return;
-      await db.patients.remove(b.dataset.id); ps = await db.patients.list(); desenha(); toast('Paciente excluído.');
-    },
   });
 }
 
@@ -339,16 +337,15 @@ function resultadoHTML(s) {
       <div class="mlist">${m.map((x, i) => `<div><span>Medida ${i + 1}${suspeita(x) ? ' <i class="chip vermelho">confira</i>' : +x.pico_kgf === r.melhor ? ' <i class="chip verde">melhor</i>' : ''}</span><span class="mv"><b>${fmt(x.pico_kgf)} kgf</b><button class="btn ghost danger sm noprint" data-act="delm" data-id="${x.id}" aria-label="Excluir medida ${i + 1}">${ico('x')}</button></span></div>`).join('')}${peso ? `<div class="muted"><span>Melhor por kg corporal</span><b>${fmt(r.melhor / peso, 2)} kgf/kg</b></div>` : ''}</div></details>`; };
   const cvOpts = lado => { const l = meds.filter(x => x.lado === lado); const ok = l.map((x, i) => Array.isArray(x.curva) && x.curva.length > 2 ? i : -1).filter(i => i >= 0);
     const best = ok.reduce((b, i) => b < 0 || +l[i].pico_kgf > +l[b].pico_kgf ? i : b, -1);
-    return `<option value="">Nenhuma</option>${ok.map(i => `<option value="${i}"${i === best ? ' selected' : ''}>Medida ${i + 1} · ${fmt(l[i].pico_kgf)} kgf</option>`).join('')}`; };
+    return `<option value="">Nenhuma</option>${ok.map(i => `<option value="${i}"${i === best ? ' selected' : ''}>${i + 1}ª · ${fmt(l[i].pico_kgf)} kgf</option>`).join('')}`; };
   const fracoTxt = sum.fraco ? `Lado ${sum.fraco === 'D' ? 'direito' : 'esquerdo'} mais fraco` : sum.assimetria != null ? 'Lados equivalentes' : 'Meça os dois lados para calcular';
   const em = (s.resumo || {}).status === 'em_andamento';
   return `<div class="card"><div class="row between"><div><h2>${esc(s.patients?.nome || 'Paciente')}</h2>
     <div class="muted small">${s.patients?.sexo ? SEXO[s.patients.sexo] + ' · ' : ''}${s.idade != null ? s.idade + ' anos · ' : ''}${peso ? fmt(peso) + ' kg · ' : ''}${dt(s.realizado_em)}</div>
     <div class="chips"><span class="chip ac">${esc(s.protocolo_nome)}</span><span class="chip">${s.medidas_por_lado} medidas por lado</span>${em ? '<span class="chip ac">Em andamento</span>' : ''}</div></div></div></div>
-  <div class="kpis" style="margin:14px 0"><div class="kpi ${sum.classe_fraco || ''}"><b>${sum.assimetria == null ? '—' : fmt(sum.assimetria) + '%'}</b><span>Assimetria entre os lados</span></div>
-    <div class="kpi">${sum.classe_fraco === 'verde' ? '<b>Equilibrado</b><span>Diferença até 10%</span>' : `<b>${sum.fraco ? (sum.fraco === 'D' ? 'Direito' : 'Esquerdo') : '—'}</b><span>${sum.fraco ? 'Lado mais fraco' : fracoTxt}</span>`}</div>
-    <div class="kpi"><b>${fmt(sum.D?.melhor)}<small> kgf</small></b><span>Direito, melhor medida</span></div><div class="kpi"><b>${fmt(sum.E?.melhor)}<small> kgf</small></b><span>Esquerdo, melhor medida</span></div></div>
-  ${sum.classe_fraco ? `<p class="rp-int ${sum.classe_fraco} interp">${CLASSE_TXT[sum.classe_fraco]}</p>` : ''}
+  <div class="destaque ${sum.classe_fraco || ''}"><div class="ds-a"><span class="ds-l">Assimetria entre os lados</span><b>${sum.assimetria == null ? '—' : fmt(sum.assimetria) + '%'}</b>
+      <p>${sum.classe_fraco === 'verde' ? CLASSE_TXT.verde : sum.fraco ? `${fracoTxt}. ${CLASSE_TXT[sum.classe_fraco]}` : fracoTxt}</p></div>
+    <div class="ds-b">${['D', 'E'].map(l => `<div class="${sum.fraco === l && sum.classe_fraco !== 'verde' ? 'fr' : ''}"><span>${l === 'D' ? 'Direito' : 'Esquerdo'}</span><b>${fmt(sum[l]?.melhor)}<small> kgf</small></b><span class="muted">melhor medida</span></div>`).join('')}</div></div>
   <div class="res"><div class="card figc">${s.regiao === 'outro' ? '<div class="empty">Protocolo sem imagem de região.</div>' : bodySVG(s.regiao, cls, { D: sum.D?.melhor, E: sum.E?.melhor, x: pillX(sum) })}${legendHTML()}</div>
     <div class="stack"><div class="card lados">${lin('D')}${lin('E')}
       <p class="muted small" style="margin:10px 0 0">1 kgf = ${fmt(G, 2)} N. A diferença mostra quanto o lado mais fraco tem a menos de força que o mais forte. Até 10% é esperado, de 10 a 20% pede atenção e acima de 20% é assimetria alta.</p></div>
@@ -446,7 +443,7 @@ function relatorioHTML(s, rows, inner = false) {
   const linha = l => { const r = sum[l], m = meds.filter(x => x.lado === l);
     return `<tr><td><b>${lado(l)}</b></td>${Array.from({ length: n }, (_, i) => `<td>${m[i] ? fmt(m[i].pico_kgf) : '—'}</td>`).join('')}<td><b>${fmt(r?.melhor)}</b></td><td>${fmt(r?.media)}</td><td>${peso && r ? fmt(r.melhor / peso, 2) : '—'}</td><td>${difDe(sum, l, 'melhor')}</td></tr>`; };
   const melhorCurva = l => meds.filter(x => x.lado === l && Array.isArray(x.curva) && x.curva.length > 2).sort((a, b) => b.pico_kgf - a.pico_kgf)[0];
-  const curvas = curvesSVG([melhorCurva('D'), melhorCurva('E')].filter(Boolean), rows.length ? { W: 360, H: 235, rotulos: true } : { W: 760, H: 210, rotulos: true });
+  const curvas = curvesSVG([melhorCurva('D'), melhorCurva('E')].filter(Boolean), rows.length ? { W: 360, H: 215, rotulos: true } : { W: 760, H: 210, rotulos: true });
   const dia = new Date(s.realizado_em).toLocaleDateString('pt-BR', { dateStyle: 'long' });
   const fraco = sum.classe_fraco === 'verde' ? 'Equilibrado' : sum.fraco ? lado(sum.fraco) : sum.assimetria != null ? 'Lados equivalentes' : '—';
   const obs = (s.observacoes || '').trim();
@@ -462,15 +459,15 @@ function relatorioHTML(s, rows, inner = false) {
       ${obs ? `<div class="rp-obs"><b>Observações</b>${esc(obs)}</div>` : ''}</div></div>
   <h2>Medidas (kgf)</h2>
   <table class="rp-tab"><thead><tr><th>Lado</th>${Array.from({ length: n }, (_, i) => `<th>Medida ${i + 1}</th>`).join('')}<th>Melhor</th><th>Média</th><th>kgf/kg</th><th>Diferença de força</th></tr></thead><tbody>${linha('D')}${linha('E')}</tbody></table>
-  <p class="rp-nota">Diferença: quanto o lado mais fraco tem a menos de força que o mais forte (melhor medida de cada lado). Até 10% é esperado, de 10 a 20% pede atenção, acima de 20% é alta. 1 kgf = ${fmt(G, 2)} N.</p>
+  <p class="rp-nota">Diferença: quanto o lado mais fraco tem a menos que o mais forte. Até 10% esperado, 10 a 20% atenção, acima de 20% alta. 1 kgf = ${fmt(G, 2)} N.</p>
   <div class="rp-graf">${curvas ? `<div class="rp-sec"><h2>Curvas de força</h2>${curvas}<p class="rp-nota">Melhor medida de cada lado. Pontos a cada 0,5 s, em kgf.</p></div>` : ''}
-  ${rows.length ? `<div class="rp-sec"><h2>Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h2>${histSVG(rows, 520)}</div>` : ''}</div>
-  ${rows.length > 1 ? `<table class="rp-tab rp-hist"><tbody><tr><th>Data</th>${rows.map(d => `<th>${new Date(d.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}</th>`).join('')}</tr><tr><th>Direito (kgf)</th>${rows.map(d => `<td>${fmt(d.D)}</td>`).join('')}</tr><tr><th>Esquerdo (kgf)</th>${rows.map(d => `<td>${fmt(d.E)}</td>`).join('')}</tr><tr><th>Assimetria</th>${rows.map(d => `<td><span class="chip ${d.classe}">${fmt(d.ass)}%</span></td>`).join('')}</tr></tbody></table>` : ''}
+  ${rows.length ? `<div class="rp-sec"><h2>Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h2>${histSVG(rows, 520, 225)}</div>` : ''}</div>
+  ${rows.length > 1 ? `<table class="rp-tab rp-hist"><tbody><tr><th>Data</th>${rows.map(d => `<th>${new Date(d.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}${d.hora ? '<br>' + new Date(d.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</th>`).join('')}</tr><tr><th>Direito (kgf)</th>${rows.map(d => `<td>${fmt(d.D)}</td>`).join('')}</tr><tr><th>Esquerdo (kgf)</th>${rows.map(d => `<td>${fmt(d.E)}</td>`).join('')}</tr><tr><th>Assimetria</th>${rows.map(d => `<td><span class="chip ${d.classe}">${fmt(d.ass)}%</span></td>`).join('')}</tr></tbody></table>` : ''}
   <footer class="rp-foot">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Força isométrica por célula de carga; interprete junto à avaliação clínica.</footer>`;
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261217s';
+const VERSAO = '20261218f';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -530,7 +527,7 @@ async function baixaPDF(html, arquivo) {
     el.classList.add('cap'); await document.fonts.ready;
     if (!window.html2pdf) await carrega(`vendor/html2pdf.bundle.min.js?v=${VERSAO}`);
     inlineSvg(el);
-    await window.html2pdf().set({ margin: 10, filename: arquivo + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#fff' },
+    await window.html2pdf().set({ margin: 10, filename: arquivo + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#fff', width: Math.max(718, el.scrollWidth) },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.rp-head', '.rp-pac', '.rp-top', '.rp-tab', '.rp-graf', '.rp-card', '.rp-foot'] } }).from(el).save();
     w.remove(); toast('PDF baixado.');
   } catch (e) {
@@ -578,7 +575,7 @@ async function ajustes(v) {
   <h2 class="sec">Dispositivo</h2>
   <div class="card live"><div class="row between"><span><i class="dot ${st.connected ? 'on' : ''}" id="devDot2"></i> ${st.connected ? esc(st.name) + ' conectado' : 'Desconectado'}</span>
     ${st.connected ? `<span class="chip">${fmt(st.hz, 0)} Hz</span>` : ''}</div>
-    <div class="big"><span id="liveF">${fmt(st.force)}</span><small>kgf</small></div><canvas class="lv" id="liveCv"></canvas>
+    <div class="big"><span id="liveF">${fmt(st.force)}</span><small>kgf</small></div>${st.connected ? '<canvas class="lv" id="liveCv"></canvas>' : '<p class="muted small" style="margin:4px 0 12px">Conecte para ver a força ao vivo, tarar e calibrar.</p>'}
     <div class="row" style="justify-content:center"><button class="btn primary" data-act="con">${st.connected ? 'Reconectar' : 'Conectar Bluetooth'}</button></div></div>
   <div class="card" style="margin-top:14px"><h3>Tara e calibração</h3>
     <p class="muted small">1) Sem carga, toque em Tarar. 2) Aplique uma massa conhecida. 3) Digite a massa em kg e toque em Calibrar. ${st.connected ? (st.cal ? 'O aparelho está calibrado.' : 'O aparelho ainda não está calibrado.') : ''}</p>
