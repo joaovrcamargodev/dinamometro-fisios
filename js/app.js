@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261218h';
-import * as ble from './ble.js?v=20261218h';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261218h';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261218h';
+import { db, auth, LOCAL } from './data.js?v=20261218i';
+import * as ble from './ble.js?v=20261218i';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261218i';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261218i';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -348,7 +348,7 @@ function resultadoHTML(s) {
     <div class="ds-b">${['D', 'E'].map(l => `<div class="${sum.fraco === l && sum.classe_fraco !== 'verde' ? 'fr' : ''}"><span>${l === 'D' ? 'Direito' : 'Esquerdo'}</span><b>${fmt(sum[l]?.melhor)}<small> kgf</small></b><span class="muted">melhor medida</span></div>`).join('')}</div></div>
   <div class="res"><div class="card figc">${s.regiao === 'outro' ? '<div class="empty">Protocolo sem imagem de região.</div>' : bodySVG(s.regiao, cls, { D: sum.D?.melhor, E: sum.E?.melhor, x: pillX(sum) })}${legendHTML()}</div>
     <div class="card lados">${lin('D')}${lin('E')}
-      <p class="muted small" style="margin:10px 0 0">1 kgf = ${fmt(G, 2)} N. A diferença mostra quanto o lado mais fraco tem a menos de força que o mais forte. Até 10% é esperado, de 10 a 20% pede atenção e acima de 20% é assimetria alta.</p></div></div>
+      <p class="muted small" style="margin:10px 0 0">Diferença: quanto o lado mais fraco tem a menos. Até 10% esperado, 10 a 20% atenção, acima de 20% alta. 1 kgf = ${fmt(G, 2)} N.</p></div></div>
       ${meds.some(m => m.curva) ? `<div class="card" style="margin-top:16px"><h3 style="margin-bottom:8px">Curvas de força</h3><div class="f2 noprint"><div class="field"><label for="cvD">Direito</label><select id="cvD">${cvOpts('D')}</select></div><div class="field"><label for="cvE">Esquerdo</label><select id="cvE">${cvOpts('E')}</select></div></div><div id="cvBox"></div></div>` : ''}
   <div id="hist" style="margin-top:16px"></div>
   <div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Observações</h3>
@@ -469,7 +469,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261218h';
+const VERSAO = '20261218i';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {

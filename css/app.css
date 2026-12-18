@@ -397,3 +397,4 @@ i.sep{font-style:normal}
 .report .sotela{display:none}
 .lados{display:flex;flex-direction:column}.lados>p.muted{margin-top:auto!important;padding-top:12px}
 .res>.card+.card{margin-top:0}
+@media(min-width:900px){.res>.figc{contain:size;display:flex;flex-direction:column;min-height:300px}.res>.figc svg.body{flex:1 1 0;min-height:0;max-height:none;width:100%;height:auto}.res>.figc .legend{flex:none;font-size:.76rem}}
