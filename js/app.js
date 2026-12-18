@@ -1,13 +1,17 @@
-import { db, auth, LOCAL } from './data.js?v=20261218i';
-import * as ble from './ble.js?v=20261218i';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261218i';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261218i';
+import { db, auth, LOCAL } from './data.js?v=20261218j';
+import * as ble from './ble.js?v=20261218j';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261218j';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261218j';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pillX = sum => sum.assimetria != null && sum.fraco ? { [sum.fraco]: '−' + fmt(sum.assimetria) + '%' } : null;
 const fmt = (v, d = 1) => v == null || isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', ',');
 const SEXO = { M: 'Masculino', F: 'Feminino' };
+const LADO_DOM = { D: 'direita', E: 'esquerda', A: 'ambas' };
+// "Mão dominante direita · Perna dominante esquerda", só o que foi informado
+const domTxt = p => [p?.mao_dominante && 'Mão dominante ' + LADO_DOM[p.mao_dominante], p?.perna_dominante && 'Perna dominante ' + LADO_DOM[p.perna_dominante]].filter(Boolean).join(' · ');
+const extraPac = p => (domTxt(p) || p?.queixa) ? `<p class="rp-dom">${[domTxt(p), p.queixa && '<b>Queixa:</b> ' + esc(p.queixa)].filter(Boolean).join('<br>')}</p>` : '';
 const dt = s => new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const ONSET = 1.5;   // kgf: acima disso considera que o esforço começou
 const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -195,6 +199,8 @@ function dialogPaciente(p, depois) {
     <div class="field"><label for="px">Sexo</label><select id="px" name="sexo" required><option value="">Selecione</option>${Object.entries(SEXO).map(([k, t]) => `<option value="${k}" ${p?.sexo === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="f2"><div class="field"><label for="pi">Idade (anos)</label><input id="pi" name="idade" type="number" inputmode="numeric" min="0" max="120" value="${esc(p?.idade ?? '')}"></div>
     <div class="field"><label for="pp">Peso (kg)</label><input id="pp" name="peso" type="number" inputmode="decimal" step="0.1" min="1" max="400" value="${esc(p?.peso_kg ?? '')}"></div></div>
+    <div class="f2">${[['mao_dominante', 'Mão dominante'], ['perna_dominante', 'Perna dominante']].map(([k, t]) => `<div class="field"><label for="${k}">${t}</label><select id="${k}" name="${k}"><option value="">Não informado</option>${Object.entries(LADO_DOM).map(([v, n]) => `<option value="${v}" ${p?.[k] === v ? 'selected' : ''}>${n[0].toUpperCase() + n.slice(1)}</option>`).join('')}</select></div>`).join('')}</div>
+    <div class="field"><label for="pq">Lesão ou queixa principal</label><textarea id="pq" name="queixa" maxlength="2000" placeholder="Ex.: pós-operatório de LCA no joelho direito, 4 meses">${esc(p?.queixa || '')}</textarea></div>
     <div class="field"><label for="po">Observações</label><textarea id="po" name="obs">${esc(p?.observacoes || '')}</textarea></div>`,
   async d => {
     const nome = d.nome.trim(); if (nome.length < 3) throw new Error('Informe o nome completo.');
@@ -202,7 +208,8 @@ function dialogPaciente(p, depois) {
     if (idade != null && !(idade >= 0 && idade <= 120)) throw new Error('Idade inválida.');
     if (peso != null && !(peso > 0 && peso < 400)) throw new Error('Peso inválido.');
     if (!SEXO[d.sexo]) throw new Error('Informe o sexo: masculino ou feminino.');
-    const v = { nome, sexo: d.sexo, idade, peso_kg: peso, observacoes: d.obs.trim() || null };
+    const dom = x => LADO_DOM[x] ? x : null;
+    const v = { nome, sexo: d.sexo, idade, peso_kg: peso, mao_dominante: dom(d.mao_dominante), perna_dominante: dom(d.perna_dominante), queixa: d.queixa.trim().slice(0, 2000) || null, observacoes: d.obs.trim() || null };
     const r = p ? await db.patients.update(p.id, v) : await db.patients.create(v);
     toast('Paciente salvo.'); await depois?.(r);
   });
@@ -220,6 +227,7 @@ async function perfil(v, id) {
   v.innerHTML = `${topo(esc(p.nome), [p.sexo && SEXO[p.sexo], p.idade != null && p.idade + ' anos', p.peso_kg != null && fmt(p.peso_kg) + ' kg'].filter(Boolean).join(' · ') || 'Dados não informados',
     `<button class="btn primary" data-act="medir">${ico('bolt')}Medir</button><button class="btn" data-act="pdfp">${ico('print')}PDF</button><details class="menu"><summary class="btn ghost ico" aria-label="Mais ações">${ico('more')}</summary><div><button class="btn ghost" data-act="edit">Editar dados</button><button class="btn ghost danger" data-act="delp">Excluir paciente</button></div></details>`)}
     <div class="kpis" style="margin-bottom:14px"><div class="kpi"><b>${ss.length}</b><span>Dinamometria${ss.length === 1 ? '' : 's'}</span></div><div class="kpi"><b>${ss[0] ? dt(ss[0].realizado_em).split(',')[0] : '—'}</b><span>Última avaliação</span></div></div>
+    ${p.queixa || domTxt(p) ? `<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Queixa e dominância</h3>${p.queixa ? `<p style="margin:0 0 6px">${esc(p.queixa)}</p>` : ''}${domTxt(p) ? `<p class="muted small" style="margin:0">${domTxt(p)}</p>` : ''}</div>` : ''}
     ${p.observacoes ? `<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:6px">Observações</h3><p style="margin:0">${esc(p.observacoes)}</p></div>` : ''}
     <div id="evo"></div>
     <div class="card"><h2 style="margin-bottom:12px">Histórico de dinamometrias</h2><div class="list">${histDias || '<div class="empty">Nenhuma dinamometria deste paciente ainda.</div>'}</div></div>`;
@@ -341,7 +349,7 @@ function resultadoHTML(s) {
   const fracoTxt = sum.fraco ? `Lado ${sum.fraco === 'D' ? 'direito' : 'esquerdo'} mais fraco` : sum.assimetria != null ? 'Lados equivalentes' : 'Meça os dois lados para calcular';
   const em = (s.resumo || {}).status === 'em_andamento';
   return `<div class="card"><div class="row between"><div><h2>${esc(s.patients?.nome || 'Paciente')}</h2>
-    <div class="muted small">${s.patients?.sexo ? SEXO[s.patients.sexo] + ' · ' : ''}${s.idade != null ? s.idade + ' anos · ' : ''}${peso ? fmt(peso) + ' kg · ' : ''}${dt(s.realizado_em)}</div>
+    <div class="muted small">${s.patients?.sexo ? SEXO[s.patients.sexo] + ' · ' : ''}${s.idade != null ? s.idade + ' anos · ' : ''}${peso ? fmt(peso) + ' kg · ' : ''}${dt(s.realizado_em)}</div>${domTxt(s.patients) || s.patients?.queixa ? `<div class="muted small">${[domTxt(s.patients), s.patients?.queixa && 'Queixa: ' + esc(s.patients.queixa)].filter(Boolean).join(' · ')}</div>` : ''}
     <div class="chips"><span class="chip ac">${esc(s.protocolo_nome)}</span><span class="chip">${s.medidas_por_lado} medidas por lado</span>${em ? '<span class="chip ac">Em andamento</span>' : ''}</div></div></div></div>
   <div class="destaque ${sum.classe_fraco || ''}"><div class="ds-a"><span class="ds-l">Assimetria entre os lados</span><b>${sum.assimetria == null ? '—' : fmt(sum.assimetria) + '%'}</b>
       <p>${sum.classe_fraco === 'verde' ? CLASSE_TXT.verde : sum.fraco ? `${fracoTxt}. ${CLASSE_TXT[sum.classe_fraco]}` : fracoTxt}</p></div>
@@ -451,7 +459,7 @@ function relatorioHTML(s, rows, inner = false) {
   const obs = (s.observacoes || '').trim();
   const corpo = `
   <header class="rp-head"><img src="brand/FisiOS_Principal_Azul.svg" alt="FisiOS" width="120" height="47"><div><b>Relatório de dinamometria</b><span>Dinamômetro FisiOS</span></div></header>
-  <div class="rp-pac"><div><h1>${esc(nome)}</h1><p>${[s.patients?.sexo && SEXO[s.patients.sexo], s.idade != null && s.idade + ' anos', peso && fmt(peso) + ' kg'].filter(Boolean).join(' · ') || 'Dados do paciente não informados'}</p></div>
+  <div class="rp-pac"><div><h1>${esc(nome)}</h1><p>${[s.patients?.sexo && SEXO[s.patients.sexo], s.idade != null && s.idade + ' anos', peso && fmt(peso) + ' kg'].filter(Boolean).join(' · ') || 'Dados do paciente não informados'}</p>${extraPac(s.patients)}</div>
     <dl><div><dt>Data da avaliação</dt><dd>${dia}</dd></div><div><dt>Protocolo</dt><dd>${esc(s.protocolo_nome)}</dd></div><div><dt>Medidas por lado</dt><dd>${n}</dd></div></dl></div>
   <div class="rp-top"><div class="rp-fig">${s.regiao === 'outro' ? '' : bodySVG(s.regiao, cls, { D: sum.D?.melhor, E: sum.E?.melhor, x: pillX(sum) })}${legendHTML()}</div>
     <div class="rp-kpis"><div class="rp-hero ${sum.classe_fraco || ''}"><span>Assimetria entre os lados</span><b>${sum.assimetria == null ? '—' : fmt(sum.assimetria) + '%'}</b>
@@ -469,7 +477,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261218i';
+const VERSAO = '20261218j';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -504,7 +512,7 @@ function resumoPacienteHTML(p, sel, completas) {
   const peso = ult.peso_kg ? +ult.peso_kg : null;
   return `<div class="rp-page">
   <header class="rp-head"><img src="brand/FisiOS_Principal_Azul.svg" alt="FisiOS" width="120" height="47"><div><b>Relatório do paciente</b><span>Dinamômetro FisiOS</span></div></header>
-  <div class="rp-pac"><div><h1>${esc(p.nome)}</h1><p>${[p.sexo && SEXO[p.sexo], ult.idade != null && ult.idade + ' anos', peso && fmt(peso) + ' kg'].filter(Boolean).join(' · ') || 'Dados do paciente não informados'}</p></div>
+  <div class="rp-pac"><div><h1>${esc(p.nome)}</h1><p>${[p.sexo && SEXO[p.sexo], ult.idade != null && ult.idade + ' anos', peso && fmt(peso) + ' kg'].filter(Boolean).join(' · ') || 'Dados do paciente não informados'}</p>${extraPac(p)}</div>
     <dl><div><dt>Período</dt><dd>${dd(ini) === dd(fim) ? dd(ini) : dd(ini) + ' a ' + dd(fim)}</dd></div><div><dt>Dinamometrias</dt><dd>${sel.length}</dd></div><div><dt>Grupos musculares</dt><dd>${grupos.length}</dd></div></dl></div>
   <div class="rp-resumo"><h2 style="margin:0 0 4px">Resumo e evolução</h2><p class="rp-nota" style="margin:0 0 10px">Melhor medida de cada lado em cada dinamometria. As medidas completas, com curvas de força, estão nas páginas seguintes.</p>${blocos}</div>
   <footer class="rp-foot">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Força isométrica por célula de carga; interprete junto à avaliação clínica.</footer></div>`;

@@ -1,5 +1,5 @@
 // Camada de dados. Padrão: Supabase (banco na nuvem, por usuário). Com ?local=1 usa o navegador (só para demonstração e testes).
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261218i';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261218j';
 
 export const LOCAL = new URLSearchParams(location.search).has('local') || !SUPABASE_URL;
 
@@ -44,7 +44,7 @@ function criaSupabase() {
     protocols: tabela('protocols', ['created_at', true]),
     sessions: {
       list: async () => ok(await sb.from('sessions').select('id,patient_id,protocolo_nome,regiao,realizado_em,resumo,patients(nome)').order('realizado_em', { ascending: false })),
-      get: async id => ok(await sb.from('sessions').select('*, patients(nome,idade,peso_kg,sexo), measurements(*)').eq('id', id).single()),
+      get: async id => ok(await sb.from('sessions').select('*, patients(nome,idade,peso_kg,sexo,mao_dominante,perna_dominante,queixa), measurements(*)').eq('id', id).single()),
       create: async v => ok(await sb.from('sessions').insert(v).select().single()),
       update: async (id, v) => ok(await sb.from('sessions').update(v).eq('id', id).select().single()),
       remove: async id => ok(await sb.from('sessions').delete().eq('id', id)),
@@ -68,7 +68,7 @@ function criaLocal() {
     update: async (i, v) => { const d = L(); const r = d[t].find(x => x.id === i); Object.assign(r, v); sv(d); return r; },
     remove: async i => { const d = L(); d[t] = d[t].filter(x => x.id !== i); if (t === 'patients') { const ss = d.sessions.filter(s => s.patient_id === i).map(s => s.id); d.sessions = d.sessions.filter(s => s.patient_id !== i); d.measurements = d.measurements.filter(m => !ss.includes(m.session_id)); } sv(d); },
   });
-  const pat = (d, pid) => { const p = d.patients.find(x => x.id === pid); return p ? { nome: p.nome, idade: p.idade, peso_kg: p.peso_kg, sexo: p.sexo } : null; };
+  const pat = (d, pid) => { const p = d.patients.find(x => x.id === pid); return p ? { nome: p.nome, idade: p.idade, peso_kg: p.peso_kg, sexo: p.sexo, mao_dominante: p.mao_dominante, perna_dominante: p.perna_dominante, queixa: p.queixa } : null; };
   const protocols = tabela('protocols');
   return {
     auth: {
