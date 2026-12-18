@@ -362,7 +362,7 @@ svg.curves .pv2{font-size:9.5px}
 .dm{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px}
 .dm-t{flex:1;min-width:0;display:grid;gap:1px}.dm-t b{font-size:.95rem;color:var(--profundo)}.dm-t span{font-size:.82rem;color:var(--mut)}
 .dm .btn.ico{width:40px;height:40px;padding:0;flex:none}.dm .chip{flex:none}
-.card svg.curves{max-width:640px;display:block;margin-inline:auto}
+.card svg.curves{display:block}
 
 .rp-card{break-inside:avoid;border:1px solid var(--line);border-radius:14px;padding:10px 14px 12px;margin-bottom:12px}
 .rp-card h2{margin:0;font-size:1.05rem}.rp-card .row{margin-bottom:4px}
@@ -395,3 +395,5 @@ i.sep{font-style:normal}
 @media(max-width:767px){.item .s .nw{display:block}.item .s i.sep{display:none}.figc svg.body{max-height:320px}}
 .report .rp-top>*,.report .rp-kpis>*,.report .rp-graf>*{min-width:0}.rp-pac{flex-wrap:wrap}
 .report .sotela{display:none}
+.lados{display:flex;flex-direction:column}.lados>p.muted{margin-top:auto!important;padding-top:12px}
+.res>.card+.card{margin-top:0}

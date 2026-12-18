@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261218f';
-import * as ble from './ble.js?v=20261218f';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261218f';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261218f';
+import { db, auth, LOCAL } from './data.js?v=20261218h';
+import * as ble from './ble.js?v=20261218h';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261218h';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261218h';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -225,7 +225,7 @@ async function perfil(v, id) {
     <div class="card"><h2 style="margin-bottom:12px">Histórico de dinamometrias</h2><div class="list">${histDias || '<div class="empty">Nenhuma dinamometria deste paciente ainda.</div>'}</div></div>`;
   const grupos = [...new Set(ss.filter(x => x.resumo?.status === 'finalizada').map(x => x.regiao))];
   if (grupos.length) {
-    const evo = rg => histRows({ patient_id: id, regiao: rg }).then(rows => { rows = rows.slice(-MAX_EVO); if ($('#evoG')) $('#evoG').innerHTML = rows.length ? histSVG(rows) : '<div class="empty">Sem dinamometria finalizada neste grupo.</div>'; });
+    const evo = rg => histRows({ patient_id: id, regiao: rg }).then(rows => { rows = rows.slice(-MAX_EVO); if ($('#evoG')) $('#evoG').innerHTML = rows.length ? histSVG(rows, larg($('#evoG'))) : '<div class="empty">Sem dinamometria finalizada neste grupo.</div>'; });
     $('#evo').innerHTML = `<div class="card" style="margin-bottom:14px"><div class="row between" style="margin-bottom:8px;gap:10px"><h2>Evolução</h2><select id="evoSel" aria-label="Grupo muscular">${grupos.map(g => `<option value="${g}">${esc(REGIOES[g] || g)}</option>`).join('')}</select></div><div id="evoG"></div></div>`;
     $('#evoSel').onchange = e => evo(e.target.value); evo(grupos[0]);
   }
@@ -347,23 +347,24 @@ function resultadoHTML(s) {
       <p>${sum.classe_fraco === 'verde' ? CLASSE_TXT.verde : sum.fraco ? `${fracoTxt}. ${CLASSE_TXT[sum.classe_fraco]}` : fracoTxt}</p></div>
     <div class="ds-b">${['D', 'E'].map(l => `<div class="${sum.fraco === l && sum.classe_fraco !== 'verde' ? 'fr' : ''}"><span>${l === 'D' ? 'Direito' : 'Esquerdo'}</span><b>${fmt(sum[l]?.melhor)}<small> kgf</small></b><span class="muted">melhor medida</span></div>`).join('')}</div></div>
   <div class="res"><div class="card figc">${s.regiao === 'outro' ? '<div class="empty">Protocolo sem imagem de região.</div>' : bodySVG(s.regiao, cls, { D: sum.D?.melhor, E: sum.E?.melhor, x: pillX(sum) })}${legendHTML()}</div>
-    <div class="stack"><div class="card lados">${lin('D')}${lin('E')}
-      <p class="muted small" style="margin:10px 0 0">1 kgf = ${fmt(G, 2)} N. A diferença mostra quanto o lado mais fraco tem a menos de força que o mais forte. Até 10% é esperado, de 10 a 20% pede atenção e acima de 20% é assimetria alta.</p></div>
-      ${meds.some(m => m.curva) ? `<div class="card"><h3 style="margin-bottom:8px">Curvas de força</h3><div class="f2 noprint"><div class="field"><label for="cvD">Direito</label><select id="cvD">${cvOpts('D')}</select></div><div class="field"><label for="cvE">Esquerdo</label><select id="cvE">${cvOpts('E')}</select></div></div><div id="cvBox"></div></div>` : ''}
-      <div id="hist"></div></div></div>
+    <div class="card lados">${lin('D')}${lin('E')}
+      <p class="muted small" style="margin:10px 0 0">1 kgf = ${fmt(G, 2)} N. A diferença mostra quanto o lado mais fraco tem a menos de força que o mais forte. Até 10% é esperado, de 10 a 20% pede atenção e acima de 20% é assimetria alta.</p></div></div>
+      ${meds.some(m => m.curva) ? `<div class="card" style="margin-top:16px"><h3 style="margin-bottom:8px">Curvas de força</h3><div class="f2 noprint"><div class="field"><label for="cvD">Direito</label><select id="cvD">${cvOpts('D')}</select></div><div class="field"><label for="cvE">Esquerdo</label><select id="cvE">${cvOpts('E')}</select></div></div><div id="cvBox"></div></div>` : ''}
+  <div id="hist" style="margin-top:16px"></div>
   <div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Observações</h3>
     <textarea id="obs" placeholder="Anotações da avaliação">${esc(s.observacoes || '')}</textarea></div>`;
 }
 
 function ligaResultado(s) {
+  if (innerWidth >= 900) document.querySelectorAll('.lados details').forEach(d => { d.open = true; }); // no desktop as medidas preenchem a altura da figura
   const meds = (s.measurements || []).slice().sort((a, b) => a.ordem - b.ordem);
   if ($('#cvBox')) {
     const mostra = () => { const pick = ['D', 'E'].map(l => { const v = $('#cv' + l).value; return v === '' ? null : meds.filter(x => x.lado === l)[+v]; }).filter(Boolean);
-      $('#cvBox').innerHTML = curvesSVG(pick) || '<div class="empty">Escolha uma medida para ver a curva.</div>'; ligaCurvas($('#cvBox')); };
+      $('#cvBox').innerHTML = curvesSVG(pick, { W: larg($('#cvBox')), H: 260 }) || '<div class="empty">Escolha uma medida para ver a curva.</div>'; ligaCurvas($('#cvBox')); };
     $('#cvD').onchange = $('#cvE').onchange = mostra; mostra();
   }
   histRows(s).then(rows => {
-    rows = rows.slice(-MAX_EVO); const box = $('#hist'); if (box && rows.length) box.innerHTML = `<div class="card"><h3 style="margin-bottom:8px">Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h3>${rows.length < 2 ? '<p class="muted small" style="margin:0 0 8px">Repita o teste em outra data para ver a evolução.</p>' : ''}${histSVG(rows)}${(() => { const m = mediana(rows.flatMap(r => [r.D, r.E])), x = rows.find(r => rows.length >= 3 && Math.max(r.D, r.E) > 3 * m); return x ? `<p class="muted small" style="margin:8px 0 0">Valor muito acima dos demais em ${new Date(x.t).toLocaleDateString('pt-BR')}. Confira a medida no histórico.</p>` : ''; })()}</div>`;
+    rows = rows.slice(-MAX_EVO); const box = $('#hist'); if (box && rows.length) box.innerHTML = `<div class="card"><h3 style="margin-bottom:8px">Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h3>${rows.length < 2 ? '<p class="muted small" style="margin:0 0 8px">Repita o teste em outra data para ver a evolução.</p>' : ''}${histSVG(rows, larg(box))}${(() => { const m = mediana(rows.flatMap(r => [r.D, r.E])), x = rows.find(r => rows.length >= 3 && Math.max(r.D, r.E) > 3 * m); return x ? `<p class="muted small" style="margin:8px 0 0">Valor muito acima dos demais em ${new Date(x.t).toLocaleDateString('pt-BR')}. Confira a medida no histórico.</p>` : ''; })()}</div>`;
   }).catch(() => {});
 }
 
@@ -379,6 +380,7 @@ async function histRows(s) {
   return rows;
 }
 const MAX_EVO = 8;
+const larg = el => Math.max(420, Math.min(1100, Math.round(el?.clientWidth || 0)));
 document.addEventListener('click', e => { document.querySelectorAll('.menu[open]').forEach(m => { if (!m.contains(e.target)) m.removeAttribute('open'); }); });
 document.addEventListener('click', e => { const g = e.target.closest?.('[data-sid]'); if (g) location.hash = '#/sessao/' + g.dataset.sid; });
 
@@ -467,7 +469,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261218f';
+const VERSAO = '20261218h';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
