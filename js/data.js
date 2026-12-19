@@ -1,5 +1,5 @@
 // Camada de dados. Padrão: Supabase (banco na nuvem, por usuário). Com ?local=1 usa o navegador (só para demonstração e testes).
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261218j';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261219a';
 
 export const LOCAL = new URLSearchParams(location.search).has('local') || !SUPABASE_URL;
 
@@ -13,6 +13,9 @@ const traduz = m => {
   for (const k in ERROS) if (m.includes(k)) return ERROS[k];
   if (/at least 6 characters/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.';
   if (/rate limit/i.test(m)) return 'Muitas tentativas. Aguarde alguns minutos.';
+  if (/Database error saving new user/i.test(m)) return 'Cadastro fechado para este e-mail. Peça acesso a quem administra o app.';
+  if (/row-level security/i.test(m)) return 'Sem permissão para salvar esse registro.';
+  if (/violates check constraint/i.test(m)) return 'Algum campo está fora do tamanho ou da faixa permitida.';
   return m;
 };
 

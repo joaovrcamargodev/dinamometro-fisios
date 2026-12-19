@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261218j';
-import * as ble from './ble.js?v=20261218j';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261218j';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261218j';
+import { db, auth, LOCAL } from './data.js?v=20261219a';
+import * as ble from './ble.js?v=20261219a';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261219a';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261219a';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -95,9 +95,14 @@ function formDialog(title, body, onOk, okLabel = 'Salvar') {
 
 /* ---------- autenticação ---------- */
 let user = null;
+// Sai sozinho depois de 7 dias sem abrir o app: celular perdido não fica com os pacientes à mostra
+const OCIOSO_MS = 7 * 864e5, marcaUso = () => { try { localStorage.setItem('fisios.uso', Date.now()); } catch { } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && user) marcaUso(); });
 async function boot() {
   user = await auth.user();
+  if (user && Date.now() - (+localStorage.getItem('fisios.uso') || Date.now()) > OCIOSO_MS) { await auth.signOut(); user = null; }
   if (!user) return telaLogin();
+  marcaUso();
   telaApp();
 }
 
@@ -119,10 +124,10 @@ function telaLogin() {
     if (!e || !p) return msg('Preencha e-mail e senha.');
     try { await fn(e, p); } catch (err) { msg(err.message); }
   };
-  $('#fl').onsubmit = ev => { ev.preventDefault(); faz(async (e, p) => { await auth.signIn(e, p); boot(); }); };
+  $('#fl').onsubmit = ev => { ev.preventDefault(); faz(async (e, p) => { await auth.signIn(e, p); marcaUso(); boot(); }); };
   $('#bUp').onclick = () => faz(async (e, p) => {
     const r = await auth.signUp(e, p);
-    if (r.precisaConfirmar) msg('Conta criada. Enviamos um e-mail de confirmação: confirme e depois use Entrar.', true); else boot();
+    if (r.precisaConfirmar) msg('Conta criada. Enviamos um e-mail de confirmação: confirme e depois use Entrar.', true); else { marcaUso(); boot(); }
   });
 }
 
@@ -477,7 +482,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261218j';
+const VERSAO = '20261219a';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {

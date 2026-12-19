@@ -22,3 +22,12 @@ App web (PWA) para dinamometria com ESP32 + HX711 via Bluetooth: pacientes, prot
 - Calibração e tara ficam na memória do ESP32; todas as medições vão direto para o banco.
 - Dados de pacientes são dados de saúde (LGPD): use senhas fortes e só quem precisa deve ter conta.
 - Demo sem login: `?local=1` (grava só no navegador).
+
+## Segurança
+
+- A chave do Supabase no `js/config.js` é a publicável: ela é pública por desenho. Quem protege os dados é o banco (RLS): cada conta só lê e grava as próprias linhas, e sem login não há acesso a nada.
+- Cadastro fechado: só cria conta quem estiver em `private.emails_permitidos`. Para liberar alguém, rode no SQL Editor do Supabase:
+  `insert into private.emails_permitidos (email) values ('pessoa@email.com');`
+- Limite de gravações por conta (por minuto e total) e de tamanho dos campos ficam no banco (migração `seguranca_reforco`).
+- O app sai sozinho depois de 7 dias sem ser aberto (`OCIOSO_MS` em `js/app.js`).
+- Nunca coloque a chave `service_role` / `sb_secret_...` neste repositório.
