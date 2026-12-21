@@ -378,19 +378,19 @@ svg.curves .pv2{font-size:9.5px}
 .rp-card .legend{font-size:.62rem;margin-top:2px}
 
 /* revisão de UI 18/12 */
-.destaque{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:center;margin:14px 0;padding:18px 20px;border-radius:var(--r);background:#fff;border:1px solid var(--line)}
+.destaque{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin:12px 0;padding:12px 16px;border-radius:var(--r);background:#fff;border:1px solid var(--line)}
 .destaque.verde{background:#e8f6ee;border-color:#2e9e5b59}.destaque.amarelo{background:#fdf3d3;border-color:#e0a10066}.destaque.vermelho{background:#fbe6e6;border-color:#d6454559}
-.ds-l{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
-.ds-a b{display:block;font-family:var(--t);font-weight:800;font-size:clamp(2.5rem,9vw,3.2rem);line-height:1.04;letter-spacing:-.03em;margin:4px 0 6px;font-variant-numeric:tabular-nums;color:var(--profundo)}
-.ds-a p{margin:0;font-weight:600;font-size:.92rem;line-height:1.35;color:var(--profundo)}
+.ds-l{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.ds-a b{display:block;font-family:var(--t);font-weight:800;font-size:2rem;line-height:1.1;letter-spacing:-.03em;margin:0 0 2px;font-variant-numeric:tabular-nums;color:var(--profundo)}
+.ds-a p{margin:0;font-weight:600;font-size:.82rem;line-height:1.35;color:var(--profundo)}
 .destaque.verde .ds-a b,.destaque.verde .ds-a p{color:#1b6a3d}.destaque.amarelo .ds-a b,.destaque.amarelo .ds-a p{color:#6e5100}.destaque.vermelho .ds-a b,.destaque.vermelho .ds-a p{color:#9a2222}
-.ds-b{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.ds-b>div{background:#fff;border-radius:14px;padding:12px 14px;border:1px solid var(--line)}
-.ds-b span{display:block;font-size:.76rem}.ds-b span:first-child{font-weight:700;color:var(--profundo);font-size:.84rem}
-.ds-b b{display:block;font-family:var(--t);font-size:1.65rem;font-weight:800;letter-spacing:-.02em;color:var(--profundo);font-variant-numeric:tabular-nums;line-height:1.2}
+.ds-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ds-b>div{background:#fff;border-radius:12px;padding:6px 12px;min-width:120px;border:1px solid var(--line)}
+.ds-b span{display:block;font-size:.68rem}.ds-b span:first-child{font-weight:700;color:var(--profundo);font-size:.76rem}
+.ds-b b{display:block;font-family:var(--t);font-size:1.25rem;font-weight:800;letter-spacing:-.02em;color:var(--profundo);font-variant-numeric:tabular-nums;line-height:1.2}
 .ds-b b small{font-size:.5em;font-weight:700;color:var(--mut);letter-spacing:0}
 .destaque.amarelo .ds-b .fr{border:2px solid var(--warn)}.destaque.vermelho .ds-b .fr{border:2px solid var(--bad)}
-@media(max-width:600px){.destaque{grid-template-columns:1fr;padding:16px;gap:12px}}
+@media(max-width:600px){.destaque{grid-template-columns:1fr;padding:12px;gap:8px}}
 .devst #devTxt{flex:1}.devst .chv{display:flex;color:var(--mut);transform:rotate(180deg)}.devst .chv svg{width:18px;height:18px}
 .cp>.row.between{flex-wrap:nowrap;align-items:flex-start;gap:10px}.cp>.row.between .chip{flex:none}
 @media(max-width:767px){

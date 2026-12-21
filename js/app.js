@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261221d';
-import * as ble from './ble.js?v=20261221d';
-import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221d';
-import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221d';
+import { db, auth, LOCAL } from './data.js?v=20261221e';
+import * as ble from './ble.js?v=20261221e';
+import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221e';
+import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221e';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -500,7 +500,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261221d';
+const VERSAO = '20261221e';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
