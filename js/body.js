@@ -1,4 +1,4 @@
-import { ANT, POST } from './bodydata.js?v=20261221c';
+import { ANT, POST } from './bodydata.js?v=20261221d';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
@@ -42,7 +42,7 @@ function vista(dados, alvo, ladoE, ladoD, cls, dx, vals, m) {
     const extra = vals.x?.[lado], soft = vals.x && !extra, t = soft ? `style="fill:${c}"` : '';
     const rect = soft ? `<rect x="-96" y="-126" width="192" height="252" rx="44" fill="#fff" stroke="${c}" stroke-width="8"/>` : `<rect x="-100" y="-130" width="200" height="${extra ? 330 : 260}" rx="44" fill="${c}"/>`;
     return `<g transform="translate(${x} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})">${rect}<text y="-62" text-anchor="middle" class="pl" ${t}>${lado}</text><text y="22" text-anchor="middle" class="pv" style="font-size:${fs}px;${soft ? 'fill:' + c : ''}">${v}</text><text y="84" text-anchor="middle" class="pk2" ${t}>kgf</text>${extra ? `<line x1="-70" x2="70" y1="112" y2="112" stroke="#fff" stroke-opacity=".5" stroke-width="4"/><text y="172" text-anchor="middle" class="pa">${extra}</text>` : ''}</g>`; };
-  const badge = (pos, lado) => ys[pos].length && vals && vals[lado] != null ? pill(pos, lado) : ys[pos].length ? `<g transform="translate(${pos === 'L' ? 70 - m : 930 + m} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})"><circle r="44" class="badge"/><text y="16" text-anchor="middle">${lado}</text></g>` : '';
+  const badge = (pos, lado) => vals === false ? '' : ys[pos].length && vals && vals[lado] != null ? pill(pos, lado) : ys[pos].length ? `<g transform="translate(${pos === 'L' ? 70 - m : 930 + m} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})"><circle r="44" class="badge"/><text y="16" text-anchor="middle">${lado}</text></g>` : '';
   return `<g transform="translate(${dx} 0)">${g}${badge('L', ladoE)}${badge('R', ladoD)}</g>`;
 }
 
@@ -59,6 +59,13 @@ export function bodySVG(regiao, cls, vals) {
   return `<svg class="body" viewBox="${-m} ${y0} ${W * vs.length} ${y1 - y0}" role="img" aria-label="Figura com a região avaliada em cada lado">
     ${vs.map((v, i) => vista(v[0], v[1], v[2], v[3], cls, W * i, vals, m) + `<text x="${W * i + 500}" y="${y1 - 24}" class="cap" text-anchor="middle">${v[4]}</text>`).join('')}
   </svg>`;
+}
+
+// Miniatura de corpo inteiro para os cartões de protocolo: só a região pintada
+export function miniSVG(regiao) {
+  const r = REGIAO[regiao]; if (!r) return '';
+  const [dados, alvo] = r.ant ? [ANT, r.ant] : [POST, r.post], [y0, y1] = faixa(dados, Object.keys(dados));
+  return `<svg class="body mini" viewBox="0 ${y0} 1000 ${y1 - y0}" aria-hidden="true">${vista(dados, alvo, 'D', 'E', null, 0, false, 0)}</svg>`;
 }
 
 export function legendHTML() {

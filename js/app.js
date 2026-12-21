@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261221c';
-import * as ble from './ble.js?v=20261221c';
-import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221c';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221c';
+import { db, auth, LOCAL } from './data.js?v=20261221d';
+import * as ble from './ble.js?v=20261221d';
+import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221d';
+import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221d';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -276,11 +276,17 @@ async function pacientes(v) {
 }
 
 /* ---------- protocolos ---------- */
-// Protocolos separados em superiores, inferiores e outros
-const porSegmento = (ps, card) => SEGMENTOS.map(([t, regs]) => { const l = Object.keys(regs).flatMap(k => ps.filter(p => p.regiao === k)); return l.length ? `<h2 style="margin:18px 0 10px">${t}</h2><div class="grid g2">${l.map(card).join('')}</div>` : ''; }).join('');
+// Protocolos separados em superiores, inferiores e outros, um grupo por vez
+let segSel = 0;
+const segDe = regiao => Math.max(0, SEGMENTOS.findIndex(([, regs]) => regiao in regs));
+function porSegmento(ps, card) {
+  const grupos = SEGMENTOS.map(([t, regs], i) => ({ i, t, l: Object.keys(regs).flatMap(k => ps.filter(p => p.regiao === k)) })).filter(g => g.l.length);
+  const g = grupos.find(x => x.i === segSel) || grupos[0];
+  return g ? `<div class="seg" role="tablist">${grupos.map(x => `<button type="button" role="tab" aria-selected="${x === g}" data-act="seg" data-i="${x.i}">${x.t.replace('Membros ', '').replace(/^./, c => c.toUpperCase())}</button>`).join('')}</div><div class="grid g2">${g.l.map(card).join('')}</div>` : '';
+}
 const opcoesRegiao = sel => SEGMENTOS.map(([t, regs]) => `<optgroup label="${t}">${Object.entries(regs).map(([k, n]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('');
-const cardProto = (p, meu) => `<div class="card cp"><div class="row between"><h3>${esc(p.nome)}</h3><span class="chip ${meu ? 'ac' : ''}">${meu ? 'Meu' : 'Padrão'}</span></div>
-  <p class="muted small" style="margin:6px 0 10px">${REGIOES[p.regiao]} · ${p.medidas_por_lado} medidas por lado · ${p.duracao_s} s de esforço · ${p.descanso_s} s de descanso</p>
+const cardProto = (p, meu) => `<div class="card cp"><div class="cp-top"><div><h3>${esc(p.nome)}</h3><span class="chip ${meu ? 'ac' : ''}">${meu ? 'Meu' : 'Padrão'}</span>
+  <p class="muted small">${REGIOES[p.regiao]} · ${p.medidas_por_lado} medidas por lado · ${p.duracao_s} s de esforço · ${p.descanso_s} s de descanso</p></div>${miniSVG(p.regiao)}</div>
   ${p.descricao ? `<details class="muted small"><summary>Como fazer</summary><p style="margin:6px 0 0">${esc(p.descricao)}</p></details>` : ''}
   <div class="row" style="margin-top:10px"><button class="btn" data-act="usar" data-id="${p.id}">${ico('bolt')}Usar</button>
   ${meu ? `<button class="btn ghost" data-act="edit" data-id="${p.id}">Editar</button><button class="btn ghost danger" data-act="del" data-id="${p.id}">Excluir</button>`
@@ -302,6 +308,7 @@ function dialogProtocolo(p, depois) {
     if (!(ds >= 0 && ds <= 600)) throw new Error('Descanso: de 0 a 600 segundos.');
     const val = { nome, regiao: d.regiao, descricao: d.descricao.trim() || null, medidas_por_lado: m, duracao_s: s, descanso_s: ds };
     if (p?.id) await db.protocols.update(p.id, val); else await db.protocols.create(val);
+    segSel = segDe(val.regiao);   // abre a aba onde o protocolo ficou
     toast('Protocolo salvo.'); await depois?.();
   });
 }
@@ -316,6 +323,7 @@ async function protocolos(v) {
   const get = b => ps.find(p => p.id === b.dataset.id);
   const recarrega = async () => { ps = await db.protocols.list(); desenha(); };
   acoes(v, {
+    seg: b => { segSel = +b.dataset.i; desenha(); },
     novo: () => dialogProtocolo(null, recarrega),
     edit: b => dialogProtocolo(get(b), recarrega),
     dup: b => dialogProtocolo({ ...get(b), id: null, nome: get(b).nome + ' (cópia)' }, recarrega),
@@ -492,7 +500,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261221c';
+const VERSAO = '20261221d';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -700,11 +708,13 @@ async function passo1(v, head) {
 
 async function passo2(v, head) {
   const ps = await db.protocols.list();
-  v.innerHTML = `${head}${porSegmento(ps, p => `<div class="card item" style="display:block" data-act="pick" data-id="${p.id}"><div class="row between"><h3>${esc(p.nome)}</h3>${p.user_id ? '<span class="chip ac">Meu</span>' : ''}</div>
-    <div class="row" style="margin-top:8px"><span class="chip">${REGIOES[p.regiao]}</span><span class="chip">${p.medidas_por_lado} por lado</span><span class="chip">${p.duracao_s} s</span></div></div>`)}
+  const lista = () => porSegmento(ps, p => `<div class="card item cp" style="display:block" data-act="pick" data-id="${p.id}"><div class="cp-top"><div><h3>${esc(p.nome)}</h3>${p.user_id ? '<span class="chip ac">Meu</span>' : ''}
+    <div class="row" style="margin-top:8px"><span class="chip">${REGIOES[p.regiao]}</span><span class="chip">${p.medidas_por_lado} por lado</span><span class="chip">${p.duracao_s} s</span></div></div>${miniSVG(p.regiao)}</div></div>`);
+  v.innerHTML = `${head}<div id="conteudo">${lista()}</div>
     <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="volta">Voltar</button></div>`;
   acoes(v, {
     cancela: cancelaWiz, volta: () => { wiz.step = 1; renderWiz(); },
+    seg: b => { segSel = +b.dataset.i; $('#conteudo').innerHTML = lista(); },
     pick: b => criaSessao(ps.find(x => x.id === b.dataset.id)),
   });
 }

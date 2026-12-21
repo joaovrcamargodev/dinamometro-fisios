@@ -1,5 +1,5 @@
 // Camada de dados. Padrão: Supabase (banco na nuvem, por usuário). Com ?local=1 usa o navegador (só para demonstração e testes).
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261221c';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261221d';
 
 export const LOCAL = new URLSearchParams(location.search).has('local') || !SUPABASE_URL;
 
@@ -20,24 +20,24 @@ const traduz = m => {
 };
 
 const PADRAO = [
-  ['Quadríceps (extensão de joelho)', 'quadriceps', 'Isométrico. Sentado, joelho em posição padronizada (ex.: 90°), célula de carga na região distal da perna. Esforço máximo por alguns segundos.'],
-  ['Posterior de coxa (flexão de joelho)', 'posterior', 'Isométrico. Joelho em posição padronizada, célula de carga no calcanhar/região distal da perna. Esforço máximo por alguns segundos.'],
-  ['Panturrilha (flexão plantar)', 'panturrilha', 'Isométrico. Tornozelo em posição neutra, célula de carga sob o antepé. Esforço máximo por alguns segundos.'],
-  ['Adutores de quadril', 'adutores', 'Isométrico. Célula de carga na face medial do joelho ou tornozelo, quadril em posição padronizada. Esforço máximo por alguns segundos.'],
-  ['Abdutores de quadril', 'abdutores', 'Isométrico. Célula de carga na face lateral do joelho ou tornozelo, quadril em posição padronizada. Esforço máximo por alguns segundos.'],
-  ['Flexão de ombro', 'ombro_flexao', 'Isométrico. Sentado, ombro a 90° de flexão, cotovelo estendido. Célula de carga logo acima do punho, puxando para cima.'],
-  ['Abdução de ombro', 'ombro_abducao', 'Isométrico. Sentado, ombro a 90° de abdução no plano da escápula, cotovelo estendido. Célula de carga logo acima do punho.'],
-  ['Rotação externa de ombro', 'ombro_re', 'Isométrico. Braço junto ao tronco, cotovelo a 90°. Célula de carga no punho, resistência para fora.'],
-  ['Rotação interna de ombro', 'ombro_ri', 'Isométrico. Braço junto ao tronco, cotovelo a 90°. Célula de carga no punho, resistência para dentro.'],
-  ['Elevação de ombro (trapézio superior)', 'trapezio', 'Isométrico. Em pé, braços ao lado do corpo, alça na mão presa a um ponto baixo. Elevar o ombro sem flexionar o cotovelo.'],
-  ['Flexão de cotovelo', 'cotovelo_flexao', 'Isométrico. Sentado, cotovelo a 90°, antebraço supinado. Célula de carga no punho.'],
-  ['Extensão de cotovelo', 'cotovelo_extensao', 'Isométrico. Sentado, cotovelo a 90°, braço junto ao tronco. Célula de carga no punho.'],
-  ['Flexão de punho', 'punho_flexao', 'Isométrico. Antebraço apoiado e supinado, punho neutro. Alça na palma da mão.'],
-  ['Extensão de punho', 'punho_extensao', 'Isométrico. Antebraço apoiado e pronado, punho neutro. Alça no dorso da mão.'],
-  ['Preensão manual', 'preensao', 'Isométrico. Sentado, cotovelo a 90°. Exige um pegador que transmita a força para a célula de carga.'],
-  ['Flexão de quadril', 'quadril_flexao', 'Isométrico. Sentado, quadril a 90°. Célula de carga na coxa, acima do joelho.'],
-  ['Extensão de quadril', 'quadril_extensao', 'Isométrico. Em prono, joelho a 90° ou estendido (manter igual nos retestes). Célula de carga na coxa distal.'],
-  ['Dorsiflexão', 'dorsiflexao', 'Isométrico. Sentado ou em supino, tornozelo neutro. Célula de carga no dorso do pé.'],
+  ['Quadríceps (extensão de joelho)', 'quadriceps', 'Sentado, joelho a 90°. Célula na parte da frente da perna, logo acima do tornozelo.'],
+  ['Posterior de coxa (flexão de joelho)', 'posterior', 'Joelho flexionado (geralmente 90°). Célula atrás da perna, logo acima do tornozelo.'],
+  ['Panturrilha (flexão plantar)', 'panturrilha', 'Tornozelo neutro. Célula sob o antepé.'],
+  ['Adutores de quadril', 'adutores', 'Célula na face interna do joelho ou do tornozelo.'],
+  ['Abdutores de quadril', 'abdutores', 'Célula na face lateral do joelho ou do tornozelo.'],
+  ['Flexão de ombro', 'ombro_flexao', 'Sentado, ombro a 90° de flexão, cotovelo estendido. Célula logo acima do punho.'],
+  ['Abdução de ombro', 'ombro_abducao', 'Sentado, ombro a 90° no plano da escápula, cotovelo estendido. Célula logo acima do punho.'],
+  ['Rotação externa de ombro', 'ombro_re', 'Braço junto ao tronco, cotovelo a 90°. Célula no punho, forçando para fora.'],
+  ['Rotação interna de ombro', 'ombro_ri', 'Braço junto ao tronco, cotovelo a 90°. Célula no punho, forçando para dentro.'],
+  ['Elevação de ombro (trapézio superior)', 'trapezio', 'Em pé, braço ao lado do corpo, alça na mão presa embaixo. Elevar o ombro sem dobrar o cotovelo.'],
+  ['Flexão de cotovelo', 'cotovelo_flexao', 'Sentado, cotovelo a 90°, palma para cima. Célula no punho.'],
+  ['Extensão de cotovelo', 'cotovelo_extensao', 'Sentado, braço junto ao tronco, cotovelo a 90°. Célula no punho.'],
+  ['Flexão de punho', 'punho_flexao', 'Antebraço apoiado, palma para cima. Alça na palma da mão.'],
+  ['Extensão de punho', 'punho_extensao', 'Antebraço apoiado, palma para baixo. Alça no dorso da mão.'],
+  ['Preensão manual', 'preensao', 'Sentado, cotovelo a 90°. Apertar o pegador ligado à célula.'],
+  ['Flexão de quadril', 'quadril_flexao', 'Sentado, quadril a 90°. Célula na coxa, acima do joelho.'],
+  ['Extensão de quadril', 'quadril_extensao', 'Em prono. Célula atrás da coxa, acima do joelho. Repetir a mesma posição do joelho no reteste.'],
+  ['Dorsiflexão', 'dorsiflexao', 'Sentado ou em supino, tornozelo neutro. Célula no dorso do pé.'],
 ].map(([nome, regiao, descricao], i) => ({ id: 'padrao-' + i, user_id: null, nome, regiao, descricao, medidas_por_lado: 2, duracao_s: 5, descanso_s: 60, created_at: '2026-01-01' }));
 
 function criaSupabase() {
