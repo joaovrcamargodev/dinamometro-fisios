@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261221h';
-import * as ble from './ble.js?v=20261221h';
-import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221h';
-import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221h';
+import { db, auth, LOCAL } from './data.js?v=20261221i';
+import * as ble from './ble.js?v=20261221i';
+import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221i';
+import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221i';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -500,7 +500,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261221h';
+const VERSAO = '20261221i';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -628,9 +628,7 @@ async function ajustes(v) {
     <p class="muted small" style="margin:0">Vale só para protocolos novos. Os que já existem não mudam.</p></div>
   <h2 class="sec">Conta</h2>
   <div class="card"><div class="row between"><div><div class="t">${LOCAL ? 'Modo local' : esc(user?.email || '')}</div><div class="muted small">${LOCAL ? 'Os dados ficam só neste navegador.' : 'Seus pacientes e medidas ficam salvos nesta conta.'}</div></div>
-    ${LOCAL ? '' : `<button class="btn" data-act="sair">${ico('out')} Sair</button>`}</div></div>
-  <h2 class="sec">Mais</h2>
-  <a class="short" href="#/protocolos">${ico('list')}<b>Protocolos</b><span>Padrão e os seus</span></a>`;
+    ${LOCAL ? '' : `<button class="btn" data-act="sair">${ico('out')} Sair</button>`}</div></div>`;
   v.oninput = e => {
     const k = e.target.dataset.cfg; if (!k) return;
     if (e.target.type === 'checkbox') return cfgSalva(k, e.target.checked);
