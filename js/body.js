@@ -1,11 +1,11 @@
-import { ANT, POST } from './bodydata.js?v=20261221b';
+import { ANT, POST } from './bodydata.js?v=20261221c';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
 // Grupo(s) de cada vista que formam a região do protocolo
 const REGIAO = {
   ombro_flexao: { ant: ['front_deltoids'] },
-  ombro_abducao: { ant: ['front_deltoids'], post: ['back_deltoids'] },
+  ombro_abducao: { ant: ['front_deltoids'] },
   ombro_re: { post: ['back_deltoids'] },
   ombro_ri: { ant: ['chest'] },
   trapezio: { post: ['trapezius'] },
@@ -18,7 +18,7 @@ const REGIAO = {
   quadril_extensao: { post: ['gluteal'] },
   dorsiflexao: { ant: ['calves'] },
   quadriceps: { ant: ['quadriceps'] },
-  adutores: { ant: ['abductors'], post: ['adductor'] },   // na base de dados, "abductors" de frente é a face interna da coxa
+  adutores: { ant: ['abductors'] },   // na base de dados, "abductors" de frente é a face interna da coxa
   abdutores: { post: ['gluteal'] },
   posterior: { post: ['hamstring'] },
   panturrilha: { post: ['calves', 'left_soleus', 'right_soleus'] },
