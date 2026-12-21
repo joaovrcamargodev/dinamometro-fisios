@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261221a';
-import * as ble from './ble.js?v=20261221a';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261221a';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221a';
+import { db, auth, LOCAL } from './data.js?v=20261221b';
+import * as ble from './ble.js?v=20261221b';
+import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221b';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221b';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -276,6 +276,9 @@ async function pacientes(v) {
 }
 
 /* ---------- protocolos ---------- */
+// Protocolos separados em superiores, inferiores e outros
+const porSegmento = (ps, card) => SEGMENTOS.map(([t, regs]) => { const l = Object.keys(regs).flatMap(k => ps.filter(p => p.regiao === k)); return l.length ? `<h2 style="margin:18px 0 10px">${t}</h2><div class="grid g2">${l.map(card).join('')}</div>` : ''; }).join('');
+const opcoesRegiao = sel => SEGMENTOS.map(([t, regs]) => `<optgroup label="${t}">${Object.entries(regs).map(([k, n]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('');
 const cardProto = (p, meu) => `<div class="card cp"><div class="row between"><h3>${esc(p.nome)}</h3><span class="chip ${meu ? 'ac' : ''}">${meu ? 'Meu' : 'Padrão'}</span></div>
   <p class="muted small" style="margin:6px 0 10px">${REGIOES[p.regiao]} · ${p.medidas_por_lado} medidas por lado · ${p.duracao_s} s de esforço · ${p.descanso_s} s de descanso</p>
   ${p.descricao ? `<details class="muted small"><summary>Como fazer</summary><p style="margin:6px 0 0">${esc(p.descricao)}</p></details>` : ''}
@@ -286,7 +289,7 @@ const cardProto = (p, meu) => `<div class="card cp"><div class="row between"><h3
 function dialogProtocolo(p, depois) {
   formDialog(p?.id ? 'Editar protocolo' : 'Novo protocolo', `
     <div class="field"><label for="n">Nome</label><input id="n" name="nome" required value="${esc(p?.nome || '')}"></div>
-    <div class="field"><label for="r">Região avaliada (define a imagem do relatório)</label><select id="r" name="regiao">${Object.entries(REGIOES).map(([k, t]) => `<option value="${k}" ${p?.regiao === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="field"><label for="r">Região avaliada (define a imagem do relatório)</label><select id="r" name="regiao">${opcoesRegiao(p?.regiao)}</select></div>
     <div class="field"><label for="d">Descrição / posicionamento</label><textarea id="d" name="descricao">${esc(p?.descricao || '')}</textarea></div>
     <div class="f2"><div class="field"><label for="m">Medidas por lado (1 a 10)</label><input id="m" name="medidas" type="number" inputmode="numeric" min="1" max="10" value="${p?.medidas_por_lado ?? cfgLe().medidas}"></div>
     <div class="field"><label for="s">Esforço (segundos)</label><input id="s" name="dur" type="number" inputmode="numeric" min="1" max="60" value="${p?.duracao_s ?? cfgLe().esforco}"></div></div>
@@ -306,9 +309,7 @@ function dialogProtocolo(p, depois) {
 async function protocolos(v) {
   let ps = await db.protocols.list();
   const desenha = () => {
-    const pad = ps.filter(p => !p.user_id), meus = ps.filter(p => p.user_id);
-    v.querySelector('#conteudo').innerHTML = `<h2 style="margin:6px 0 10px">Padrão</h2><div class="grid g2">${pad.map(p => cardProto(p, false)).join('')}</div>
-      <h2 style="margin:22px 0 10px">Meus protocolos</h2>${meus.length ? `<div class="grid g2">${meus.map(p => cardProto(p, true)).join('')}</div>` : '<div class="card empty">Você ainda não criou nenhum. Use “Duplicar e editar” num padrão ou crie do zero.</div>'}`;
+    v.querySelector('#conteudo').innerHTML = porSegmento(ps, p => cardProto(p, !!p.user_id));
   };
   v.innerHTML = `${topo('Protocolos', 'Define região, medidas por lado e duração do esforço', `<button class="btn primary" data-act="novo">${ico('plus')}Novo protocolo</button>`)}<div id="conteudo"></div>`;
   desenha();
@@ -332,7 +333,7 @@ async function historico(v) {
   };
   v.innerHTML = `${topo('Histórico', 'Todas as dinamometrias salvas')}
     <div class="card"><div class="field"><input id="q" type="search" placeholder="Buscar paciente ou protocolo" aria-label="Buscar"></div>
-    <div class="field"><select id="rg" aria-label="Região"><option value="">Todas as regiões</option>${Object.entries(REGIOES).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div><div class="list" id="lista"></div></div>`;
+    <div class="field"><select id="rg" aria-label="Região"><option value="">Todas as regiões</option>${opcoesRegiao()}</select></div><div class="list" id="lista"></div></div>`;
   desenha();
   $('#q').oninput = e => { q = e.target.value; desenha(); };
   $('#rg').onchange = e => { reg = e.target.value; desenha(); };
@@ -491,7 +492,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261221a';
+const VERSAO = '20261221b';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -699,8 +700,8 @@ async function passo1(v, head) {
 
 async function passo2(v, head) {
   const ps = await db.protocols.list();
-  v.innerHTML = `${head}<div class="grid g2">${ps.map(p => `<div class="card item" style="display:block" data-act="pick" data-id="${p.id}"><div class="row between"><h3>${esc(p.nome)}</h3>${p.user_id ? '<span class="chip ac">Meu</span>' : ''}</div>
-    <div class="row" style="margin-top:8px"><span class="chip">${REGIOES[p.regiao]}</span><span class="chip">${p.medidas_por_lado} por lado</span><span class="chip">${p.duracao_s} s</span></div></div>`).join('')}</div>
+  v.innerHTML = `${head}${porSegmento(ps, p => `<div class="card item" style="display:block" data-act="pick" data-id="${p.id}"><div class="row between"><h3>${esc(p.nome)}</h3>${p.user_id ? '<span class="chip ac">Meu</span>' : ''}</div>
+    <div class="row" style="margin-top:8px"><span class="chip">${REGIOES[p.regiao]}</span><span class="chip">${p.medidas_por_lado} por lado</span><span class="chip">${p.duracao_s} s</span></div></div>`)}
     <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="volta">Voltar</button></div>`;
   acoes(v, {
     cancela: cancelaWiz, volta: () => { wiz.step = 1; renderWiz(); },

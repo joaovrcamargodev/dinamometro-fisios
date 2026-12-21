@@ -57,5 +57,8 @@ export function summarize(meds) {
   return out;
 }
 
-export const REGIOES = { quadriceps: 'Quadríceps', posterior: 'Posterior de coxa', panturrilha: 'Panturrilha', adutores: 'Adutores', abdutores: 'Abdutores', outro: 'Outro (sem imagem)' };
+const SUP = { ombro_flexao: 'Flexores de ombro', ombro_abducao: 'Abdutores de ombro', ombro_re: 'Rotadores externos de ombro', ombro_ri: 'Rotadores internos de ombro', trapezio: 'Trapézio superior', cotovelo_flexao: 'Flexores de cotovelo', cotovelo_extensao: 'Extensores de cotovelo', punho_flexao: 'Flexores de punho', punho_extensao: 'Extensores de punho', preensao: 'Preensão manual' };
+const INF = { quadril_flexao: 'Flexores de quadril', quadril_extensao: 'Extensores de quadril', abdutores: 'Abdutores', adutores: 'Adutores', quadriceps: 'Quadríceps', posterior: 'Posterior de coxa', dorsiflexao: 'Dorsiflexores', panturrilha: 'Panturrilha' };
+export const SEGMENTOS = [['Membros superiores', SUP], ['Membros inferiores', INF], ['Outros', { outro: 'Outro (sem imagem)' }]];
+export const REGIOES = Object.assign({}, ...SEGMENTOS.map(s => s[1]));
 export const CLASSE_TXT = { verde: 'Diferença dentro do esperado (até 10%)', amarelo: 'Diferença pede atenção (10 a 20%)', vermelho: 'Assimetria alta (diferença acima de 20%)' };

@@ -1,9 +1,22 @@
-import { ANT, POST } from './bodydata.js?v=20261221a';
+import { ANT, POST } from './bodydata.js?v=20261221b';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
 // Grupo(s) de cada vista que formam a região do protocolo
 const REGIAO = {
+  ombro_flexao: { ant: ['front_deltoids'] },
+  ombro_abducao: { ant: ['front_deltoids'], post: ['back_deltoids'] },
+  ombro_re: { post: ['back_deltoids'] },
+  ombro_ri: { ant: ['chest'] },
+  trapezio: { post: ['trapezius'] },
+  cotovelo_flexao: { ant: ['biceps'] },
+  cotovelo_extensao: { post: ['triceps'] },
+  punho_flexao: { ant: ['forearm'] },
+  punho_extensao: { post: ['forearm'] },
+  preensao: { ant: ['forearm'] },
+  quadril_flexao: { ant: ['quadriceps'] },
+  quadril_extensao: { post: ['gluteal'] },
+  dorsiflexao: { ant: ['calves'] },
   quadriceps: { ant: ['quadriceps'] },
   adutores: { ant: ['abductors'], post: ['adductor'] },   // na base de dados, "abductors" de frente é a face interna da coxa
   abdutores: { post: ['gluteal'] },
@@ -12,7 +25,8 @@ const REGIAO = {
 };
 const cy = p => { const v = p.split(' ').map(Number); let s = 0, n = 0; for (let i = 1; i < v.length; i += 2) { s += v[i]; n++; } return s / n; };
 
-function vista(dados, alvo, ladoE, ladoD, cls, dx, vals) {
+// m: margem extra de cada lado, para a etiqueta não cobrir o braço
+function vista(dados, alvo, ladoE, ladoD, cls, dx, vals, m) {
   const sel = new Set(alvo || []);
   let g = '', ys = { L: [], R: [] };
   for (const [nome, lados] of Object.entries(dados)) {
@@ -24,11 +38,11 @@ function vista(dados, alvo, ladoE, ladoD, cls, dx, vals) {
       }
     }
   }
-  const pill = (pos, lado) => { const v = f1(vals[lado]), fs = v.length > 4 ? 62 : 76, x = pos === 'L' ? 112 : 888, c = cls && cls[lado] ? COR[cls[lado]] : '#5b6b8c';
+  const pill = (pos, lado) => { const v = f1(vals[lado]), fs = v.length > 4 ? 62 : 76, x = pos === 'L' ? 112 - m : 888 + m, c = cls && cls[lado] ? COR[cls[lado]] : '#5b6b8c';
     const extra = vals.x?.[lado], soft = vals.x && !extra, t = soft ? `style="fill:${c}"` : '';
     const rect = soft ? `<rect x="-96" y="-126" width="192" height="252" rx="44" fill="#fff" stroke="${c}" stroke-width="8"/>` : `<rect x="-100" y="-130" width="200" height="${extra ? 330 : 260}" rx="44" fill="${c}"/>`;
     return `<g transform="translate(${x} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})">${rect}<text y="-62" text-anchor="middle" class="pl" ${t}>${lado}</text><text y="22" text-anchor="middle" class="pv" style="font-size:${fs}px;${soft ? 'fill:' + c : ''}">${v}</text><text y="84" text-anchor="middle" class="pk2" ${t}>kgf</text>${extra ? `<line x1="-70" x2="70" y1="112" y2="112" stroke="#fff" stroke-opacity=".5" stroke-width="4"/><text y="172" text-anchor="middle" class="pa">${extra}</text>` : ''}</g>`; };
-  const badge = (pos, lado) => ys[pos].length && vals && vals[lado] != null ? pill(pos, lado) : ys[pos].length ? `<g transform="translate(${pos === 'L' ? 70 : 930} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})"><circle r="44" class="badge"/><text y="16" text-anchor="middle">${lado}</text></g>` : '';
+  const badge = (pos, lado) => ys[pos].length && vals && vals[lado] != null ? pill(pos, lado) : ys[pos].length ? `<g transform="translate(${pos === 'L' ? 70 - m : 930 + m} ${Math.round(ys[pos].reduce((a, b) => a + b) / ys[pos].length)})"><circle r="44" class="badge"/><text y="16" text-anchor="middle">${lado}</text></g>` : '';
   return `<g transform="translate(${dx} 0)">${g}${badge('L', ladoE)}${badge('R', ladoD)}</g>`;
 }
 
@@ -39,10 +53,11 @@ export function bodySVG(regiao, cls, vals) {
   const r = REGIAO[regiao] || {};
   let vs = [[ANT, r.ant, 'D', 'E', 'Frente'], [POST, r.post, 'E', 'D', 'Costas']].filter(v => v[1]);
   let y0 = 0, y1 = 2090;
+  const m = Object.values(r).flat().some(n => /deltoids|biceps|triceps|forearm/.test(n)) ? 200 : 0, W = 1000 + 2 * m;
   if (vs.length) { const fs = vs.map(v => faixa(v[0], v[1])); y0 = Math.max(0, Math.min(...fs.map(f => f[0])) - 330); y1 = Math.min(2200, Math.max(...fs.map(f => f[1])) + 330); }
   else vs = [[ANT, [], 'D', 'E', 'Frente'], [POST, [], 'E', 'D', 'Costas']];
-  return `<svg class="body" viewBox="0 ${y0} ${1000 * vs.length} ${y1 - y0}" role="img" aria-label="Figura com a região avaliada em cada lado">
-    ${vs.map((v, i) => vista(v[0], v[1], v[2], v[3], cls, 1000 * i, vals) + `<text x="${1000 * i + 500}" y="${y1 - 24}" class="cap" text-anchor="middle">${v[4]}</text>`).join('')}
+  return `<svg class="body" viewBox="${-m} ${y0} ${W * vs.length} ${y1 - y0}" role="img" aria-label="Figura com a região avaliada em cada lado">
+    ${vs.map((v, i) => vista(v[0], v[1], v[2], v[3], cls, W * i, vals, m) + `<text x="${W * i + 500}" y="${y1 - 24}" class="cap" text-anchor="middle">${v[4]}</text>`).join('')}
   </svg>`;
 }
 

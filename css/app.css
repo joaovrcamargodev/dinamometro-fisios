@@ -12,6 +12,7 @@
   --t:"Plus Jakarta Sans",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
+*{overscroll-behavior:none}
 html{-webkit-text-size-adjust:100%;background:var(--bg)}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
