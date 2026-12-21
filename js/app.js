@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261221f';
-import * as ble from './ble.js?v=20261221f';
-import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221f';
-import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221f';
+import { db, auth, LOCAL } from './data.js?v=20261221g';
+import * as ble from './ble.js?v=20261221g';
+import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221g';
+import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221g';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -334,17 +334,17 @@ async function protocolos(v) {
 
 /* ---------- histórico e resultado ---------- */
 async function historico(v) {
-  const ss = await db.sessions.list(); let q = '', reg = '';
+  const ss = await db.sessions.list(); let q = '', proto = '';
   const desenha = () => {
-    const l = ss.filter(s => (!reg || s.regiao === reg) && (`${s.patients?.nome || ''} ${s.protocolo_nome}`).toLowerCase().includes(q.toLowerCase()));
+    const l = ss.filter(s => (!proto || s.protocolo_nome === proto) && (s.patients?.nome || '').toLowerCase().includes(q.toLowerCase()));
     $('#lista').innerHTML = l.map(linhaSessao).join('') || `<div class="empty">${ss.length ? 'Nada com esses filtros.' : 'Nenhuma dinamometria feita ainda.'}</div>`;
   };
   v.innerHTML = `${topo('Histórico', 'Todas as dinamometrias salvas')}
-    <div class="card"><div class="field"><input id="q" type="search" placeholder="Buscar paciente ou protocolo" aria-label="Buscar"></div>
-    <div class="field"><select id="rg" aria-label="Região"><option value="">Todas as regiões</option>${opcoesRegiao()}</select></div><div class="list rolar hist" id="lista"></div></div>`;
+    <div class="card"><div class="filtros"><div class="field"><input id="q" type="search" placeholder="Buscar paciente" aria-label="Buscar paciente"></div>
+    <div class="field"><select id="pr" aria-label="Filtrar por protocolo"><option value="">Todos os protocolos</option>${[...new Set(ss.map(s => s.protocolo_nome))].sort((a, b) => a.localeCompare(b, 'pt-BR')).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></div></div><div class="list rolar hist" id="lista"></div></div>`;
   desenha();
   $('#q').oninput = e => { q = e.target.value; desenha(); };
-  $('#rg').onchange = e => { reg = e.target.value; desenha(); };
+  $('#pr').onchange = e => { proto = e.target.value; desenha(); };
 }
 
 // Diferença de força do lado mais fraco em relação ao mais forte: (maior - menor) / maior
@@ -500,7 +500,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261221f';
+const VERSAO = '20261221g';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
