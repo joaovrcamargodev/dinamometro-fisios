@@ -94,6 +94,11 @@ textarea{resize:vertical;min-height:84px}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .err{color:#b42323;min-height:1.2em;font-size:.88rem;margin-bottom:6px}
 .list{display:flex;flex-direction:column;gap:8px}
+/* Pacientes e Histórico rolam dentro do cartão; --fora é o que sobra da tela (topo, filtros, menu) */
+.list.rolar{--fora:300px;max-height:max(200px,calc(100dvh - var(--fora)));overflow-y:auto}
+.list.rolar.hist{--fora:366px}
+.list.rolar>*{flex:none}
+@media(max-width:767px){.list.rolar{--fora:420px}.list.rolar.hist{--fora:448px}}
 .item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:14px;background:var(--nuvem);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s}
 .item:hover,.item.sel{border-color:var(--azul);background:var(--destaque)}
 .item .t{font-weight:600;color:var(--profundo)}.item .s{color:var(--mut);font-size:.85rem}

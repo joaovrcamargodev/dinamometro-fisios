@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261221e';
-import * as ble from './ble.js?v=20261221e';
-import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221e';
-import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221e';
+import { db, auth, LOCAL } from './data.js?v=20261221f';
+import * as ble from './ble.js?v=20261221f';
+import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221f';
+import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221f';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -141,7 +141,7 @@ function telaLogin() {
 }
 
 /* ---------- estrutura do app ---------- */
-const NAV = [['#/', 'home', 'Início'], ['#/pacientes', 'users', 'Pacientes'], ['#/medir', 'bolt', 'Medir'], ['#/historico', 'clock', 'Histórico'], ['#/protocolos', 'list', 'Protocolos', 'dk']];
+const NAV = [['#/', 'home', 'Início'], ['#/pacientes', 'users', 'Pacientes'], ['#/medir', 'bolt', 'Medir', 'dk'], ['#/historico', 'clock', 'Histórico'], ['#/protocolos', 'list', 'Protocolos']];
 
 function telaApp() {
   $('#root').innerHTML = `<div class="shell">
@@ -264,7 +264,7 @@ async function pacientes(v) {
       || `<div class="empty">${ps.length ? 'Ninguém encontrado.' : 'Nenhum paciente cadastrado.'}</div>`;
   };
   v.innerHTML = `${topo('Pacientes', 'Cadastro de quem será avaliado', `<button class="btn primary" data-act="novo">${ico('plus')}Novo paciente</button>`)}
-    <div class="card"><div class="field"><input id="q" type="search" placeholder="Buscar por nome" aria-label="Buscar paciente"></div><div class="list" id="lista"></div></div>`;
+    <div class="card"><div class="field"><input id="q" type="search" placeholder="Buscar por nome" aria-label="Buscar paciente"></div><div class="list rolar" id="lista"></div></div>`;
   desenha();
   $('#q').oninput = e => { q = e.target.value; desenha(); };
   const get = b => ps.find(p => p.id === b.dataset.id);
@@ -341,7 +341,7 @@ async function historico(v) {
   };
   v.innerHTML = `${topo('Histórico', 'Todas as dinamometrias salvas')}
     <div class="card"><div class="field"><input id="q" type="search" placeholder="Buscar paciente ou protocolo" aria-label="Buscar"></div>
-    <div class="field"><select id="rg" aria-label="Região"><option value="">Todas as regiões</option>${opcoesRegiao()}</select></div><div class="list" id="lista"></div></div>`;
+    <div class="field"><select id="rg" aria-label="Região"><option value="">Todas as regiões</option>${opcoesRegiao()}</select></div><div class="list rolar hist" id="lista"></div></div>`;
   desenha();
   $('#q').oninput = e => { q = e.target.value; desenha(); };
   $('#rg').onchange = e => { reg = e.target.value; desenha(); };
@@ -500,7 +500,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261221e';
+const VERSAO = '20261221f';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
