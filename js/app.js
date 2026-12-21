@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261219a';
-import * as ble from './ble.js?v=20261219a';
-import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261219a';
-import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261219a';
+import { db, auth, LOCAL } from './data.js?v=20261221a';
+import * as ble from './ble.js?v=20261221a';
+import { analyze, curve, summarize, REGIOES, CLASSE_TXT, G, classify } from './analysis.js?v=20261221a';
+import { bodySVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221a';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,12 +28,21 @@ async function mantemTela(on) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.body.classList.contains('foco')) mantemTela(true); });
 let ac = null;
-// Bipe curto pelo Web Audio. O contexto nasce no toque em Iniciar (iOS e Chrome exigem gesto)
-function beep(freq, dur = .14, vol = .35) {
+// Chamado no toque em Iniciar (iOS e Chrome exigem gesto). Recria o contexto porque o antigo pode ficar mudo depois de bloquear a tela ou trocar de app
+function ligaAudio() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone: toca mesmo com a chave no silencioso
+    ac?.close().catch(() => {});
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    ac.resume().catch(() => {});   // sem await: no iOS pode nunca resolver e travar a medição
+  } catch (e) { /* sem áudio */ }
+}
+// Bipe curto pelo Web Audio. Onda quadrada no volume máximo, para ser ouvido na clínica
+function beep(freq, dur = .14, vol = 1) {
   if (!cfgLe().som) return;
   try {
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-    o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+    o.type = 'square'; o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     o.start(t); o.stop(t + dur + .02);
   } catch (e) { /* sem áudio: fica só a contagem na tela */ }
@@ -482,7 +491,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261219a';
+const VERSAO = '20261221a';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -743,12 +752,12 @@ function passo3(v, head) {
 async function iniciaGravacao() {
   const w = wiz; if (w.cd) return;
   paraDescanso();
-  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); } catch (e) { /* sem áudio */ }
+  ligaAudio();
   for (let n = cfgLe().cd; n > 0; n--) {
     w.cd = n; renderWiz(); beep(660); await espera(1000);
     if (wiz !== w || !w.cd) return;   // cancelou durante a contagem
   }
-  w.cd = 0; beep(1100, .5, .9);
+  w.cd = 0; beep(1100, .5);
   try {
     const ctl = await ble.capture();
     w.rec = { ctl, t0: performance.now(), onset: null };
@@ -785,7 +794,7 @@ function iniciaDescanso() {
   w.restT = setInterval(() => {
     const falta = Math.ceil((w.rest - performance.now()) / 1000);
     if (wiz !== w || !w.rest || !document.body.classList.contains('foco')) return clearInterval(w.restT);
-    if (falta <= 0) { w.rest = 0; clearInterval(w.restT); beep(1100, .6, .9); return renderWiz(); }
+    if (falta <= 0) { w.rest = 0; clearInterval(w.restT); beep(1100, .6); return renderWiz(); }
     if (falta <= 3 && w.lb !== falta) { w.lb = falta; beep(660); }
     pintaDesc(w);
   }, 250);
