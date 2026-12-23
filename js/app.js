@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261223b';
-import * as ble from './ble.js?v=20261223b';
-import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261223b';
-import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261223b';
+import { db, auth, LOCAL } from './data.js?v=20261223c';
+import * as ble from './ble.js?v=20261223c';
+import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261223c';
+import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261223c';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -501,7 +501,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261223b';
+const VERSAO = '20261223c';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -552,6 +552,22 @@ async function imprimePaciente(p, ss) {
   return baixaPDF(`<section class="report" id="relatorio">${paginas.join('')}</section>`, `Relatório ${p.nome} ${hoje}`);
 }
 
+// O compartilhamento só abre logo após um toque, por isso o botão fica aqui e não no fim da geração.
+function pdfPronto(file) {
+  const url = URL.createObjectURL(file), share = !!navigator.canShare?.({ files: [file] });
+  const d = document.createElement('dialog');
+  d.innerHTML = `<div class="dlg"><h3>PDF pronto</h3><p class="muted" style="margin:0 0 18px">${esc(file.name)}</p><div class="row end"><button type="button" class="btn ghost" data-x>Fechar</button>${share ? '' : `<a class="btn" href="${url}" target="_blank" rel="noopener">Abrir</a>`}<a class="btn${share ? '' : ' primary'}" href="${url}" download="${esc(file.name)}">Baixar</a>${share ? '<button type="button" class="btn primary" data-share>Compartilhar</button>' : ''}</div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('[data-x]').onclick = () => d.close();
+  if (share) d.querySelector('[data-share]').onclick = async () => {
+    try { await navigator.share({ files: [file] }); d.close(); }
+    catch (e) { if (e.name !== 'AbortError') toast('Não consegui compartilhar. Use Baixar.', true); }
+  };
+  // shortcut: a URL fica viva mais um minuto para o download terminar depois de fechar a janela
+  d.addEventListener('close', () => { d.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); });
+  d.showModal();
+}
+
 async function baixaPDF(html, arquivo) {
   document.getElementById('relwrap')?.remove(); document.getElementById('relatorio')?.remove();
   const w = document.createElement('div'); w.id = 'relwrap'; w.style.cssText = 'position:fixed;left:-10000px;top:0';
@@ -562,9 +578,9 @@ async function baixaPDF(html, arquivo) {
     el.classList.add('cap'); await document.fonts.ready;
     if (!window.html2pdf) await carrega(`vendor/html2pdf.bundle.min.js?v=${VERSAO}`);
     inlineSvg(el);
-    await window.html2pdf().set({ margin: 10, filename: arquivo + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#fff', width: Math.max(718, el.scrollWidth) },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.rp-head', '.rp-pac', '.rp-top', '.rp-tab', '.rp-graf', '.rp-card', '.rp-foot'] } }).from(el).save();
-    w.remove(); toast('PDF baixado.');
+    const blob = await window.html2pdf().set({ margin: 10, filename: arquivo + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#fff', width: Math.max(718, el.scrollWidth) },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.rp-head', '.rp-pac', '.rp-top', '.rp-tab', '.rp-graf', '.rp-card', '.rp-foot'] } }).from(el).outputPdf('blob');
+    w.remove(); pdfPronto(new File([blob], arquivo + '.pdf', { type: 'application/pdf' }));
   } catch (e) {
     el.classList.remove('cap'); document.body.appendChild(el); w.remove();
     toast('Não consegui gerar o arquivo. Abrindo a impressão.');
