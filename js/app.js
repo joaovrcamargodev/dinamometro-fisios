@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261221i';
-import * as ble from './ble.js?v=20261221i';
-import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261221i';
-import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261221i';
+import { db, auth, LOCAL } from './data.js?v=20261223a';
+import * as ble from './ble.js?v=20261223a';
+import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261223a';
+import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261223a';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,6 +61,7 @@ const IC = {
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   out: '<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   print: '<path d="M7 9V3h10v6M7 17H4v-6h16v6h-3M7 14h10v7H7z"/>',
 };
@@ -365,7 +366,7 @@ function resultadoHTML(s) {
   const lin = lado => { const r = sum[lado], m = meds.filter(x => x.lado === lado), nome = lado === 'D' ? 'Direito' : 'Esquerdo';
     if (!r) return `<div class="lado"><div class="sm"><b>${nome}</b><span class="muted">sem medidas</span></div></div>`;
     return `<details class="lado"><summary><b>${nome}</b><span class="med"><span class="lg">Média</span><span class="sh">Méd.</span> ${fmt(r.media)} kgf</span>${dif(lado, 'melhor')}<span class="chv">${ico('chev')}</span></summary>
-      <div class="mlist">${m.map((x, i) => `<div><span>Medida ${i + 1}${suspeita(x) ? ' <i class="chip vermelho">confira</i>' : +x.pico_kgf === r.melhor ? ' <i class="chip verde">melhor</i>' : ''}</span><span class="mv"><b>${fmt(x.pico_kgf)} kgf</b><button class="btn ghost danger sm noprint" data-act="delm" data-id="${x.id}" aria-label="Excluir medida ${i + 1}">${ico('x')}</button></span></div>`).join('')}${peso ? `<div class="muted"><span>Melhor por kg corporal</span><b>${fmt(r.melhor / peso, 2)} kgf/kg</b></div>` : ''}</div></details>`; };
+      <div class="mlist">${m.map((x, i) => `<div><span>Medida ${i + 1}${suspeita(x) ? ' <i class="chip vermelho">confira</i>' : +x.pico_kgf === r.melhor ? ' <i class="chip verde">melhor</i>' : ''}</span><span class="mv"><b>${fmt(x.pico_kgf)} kgf</b><button class="btn ghost sm noprint" data-act="editm" data-id="${x.id}" aria-label="Mudar lado ou teste da medida ${i + 1}">${ico('pen')}</button><button class="btn ghost danger sm noprint" data-act="delm" data-id="${x.id}" aria-label="Excluir medida ${i + 1}">${ico('x')}</button></span></div>`).join('')}${peso ? `<div class="muted"><span>Melhor por kg corporal</span><b>${fmt(r.melhor / peso, 2)} kgf/kg</b></div>` : ''}</div></details>`; };
   const cvOpts = lado => { const l = meds.filter(x => x.lado === lado); const ok = l.map((x, i) => Array.isArray(x.curva) && x.curva.length > 2 ? i : -1).filter(i => i >= 0);
     const best = ok.reduce((b, i) => b < 0 || +l[i].pico_kgf > +l[b].pico_kgf ? i : b, -1);
     return `<option value="">Nenhuma</option>${ok.map(i => `<option value="${i}"${i === best ? ' selected' : ''}>${i + 1}ª · ${fmt(l[i].pico_kgf)} kgf</option>`).join('')}`; };
@@ -500,7 +501,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261221i';
+const VERSAO = '20261223a';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -581,6 +582,7 @@ async function sessao(v, id) {
   $('#obs').onchange = async e => { await db.sessions.update(id, { observacoes: e.target.value.trim() || null }); toast('Observação salva.'); };
   acoes(v, {
     pdf: () => imprime(s),
+    editm: b => dialogMedida(s, b.dataset.id, d => d === id ? sessao(v, id) : (location.hash = '#/sessao/' + d)),
     delm: async b => { const n = await excluiMedida(s, b.dataset.id); if (n) sessao(v, id); },
     del: async () => { $('.menu')?.removeAttribute('open'); if (!await confirma('Excluir dinamometria?', 'Esta dinamometria e todas as medidas dela serão apagadas. Não dá para desfazer.')) return; await db.sessions.remove(id); toast('Dinamometria excluída.'); location.hash = '#/historico'; },
     cont: () => { wiz = { step: 3, patient: { id: s.patient_id, nome: s.patients?.nome, idade: s.idade, peso_kg: s.peso_kg }, protocol: { id: s.protocol_id, nome: s.protocolo_nome, regiao: s.regiao, medidas_por_lado: s.medidas_por_lado, duracao_s: s.resumo?.duracao_s || 5 }, session: s, slots: slotsDe(s.medidas_por_lado, s.measurements), active: 0 }; proxVazio(); location.hash = '#/medir'; },
@@ -834,6 +836,54 @@ async function excluiMedida(s, id) {
   if (r.status === 'finalizada') await db.sessions.update(n.id, { resumo: resumoDe(n.measurements || [], 'finalizada', r.duracao_s) });
   toast('Medida excluída.'); return db.sessions.get(s.id);
 }
+// Numera cada lado de 1 em diante (ordem em que foi medido) e devolve o maior total por lado.
+async function renumera(id) {
+  const meds = ((await db.sessions.get(id)).measurements || []).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || '') || a.ordem - b.ordem);
+  const n = { D: 0, E: 0 };
+  for (const m of meds) { const ordem = ++n[m.lado]; if (ordem !== m.ordem) await db.measurements.update(m.id, { ordem }); }
+  const s = await db.sessions.get(id), r = s.resumo || {};
+  const v = { medidas_por_lado: Math.min(10, Math.max(s.medidas_por_lado, n.D, n.E)) };
+  if (r.status === 'finalizada') v.resumo = resumoDe(s.measurements || [], 'finalizada', r.duracao_s);
+  await db.sessions.update(id, v);
+}
+// Muda o lado e/ou o teste de uma medida. Trocando o teste, ela vai para a dinamometria daquele teste no mesmo dia (ou uma nova).
+async function moveMedida(s, mid, lado, p, todas) {
+  const meds = s.measurements || [], mov = todas ? meds : meds.filter(m => m.id === mid), alvo = meds.find(m => m.id === mid);
+  let destino = s.id;
+  if (p) {
+    const campos = { protocol_id: p.id, protocolo_nome: p.nome, regiao: p.regiao };
+    const dia = x => new Date(x).toDateString();
+    const outra = (await db.sessions.list()).find(x => x.id !== s.id && x.patient_id === s.patient_id && x.protocolo_nome === p.nome && dia(x.realizado_em) === dia(s.realizado_em));
+    if (!outra && mov.length === meds.length) await db.sessions.update(s.id, campos);
+    else destino = outra ? outra.id : (await db.sessions.create({ ...campos, patient_id: s.patient_id, medidas_por_lado: s.medidas_por_lado, idade: s.idade, peso_kg: s.peso_kg, realizado_em: s.realizado_em, resumo: { status: 'finalizada', duracao_s: s.resumo?.duracao_s || p.duracao_s } })).id;
+  }
+  if (lado !== alvo.lado) await db.measurements.update(mid, { lado });
+  if (destino !== s.id) for (const m of mov) await db.measurements.update(m.id, { session_id: destino });
+  await renumera(destino);
+  if (destino !== s.id) {
+    const resto = await db.sessions.get(s.id);
+    if (resto.measurements.length) await renumera(s.id);
+    else {
+      if (resto.observacoes) await db.sessions.update(destino, { observacoes: [(await db.sessions.get(destino)).observacoes, resto.observacoes].filter(Boolean).join('\n').slice(0, 5000) });
+      await db.sessions.remove(s.id);
+    }
+  }
+  return destino;
+}
+async function dialogMedida(s, mid, depois) {
+  const m = s.measurements.find(x => x.id === mid);
+  const ps = (await db.protocols.list()).filter(p => p.id !== s.protocol_id).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  formDialog('Mudar medida', `<p class="muted small">${fmt(m.pico_kgf)} kgf</p>
+    <div class="field"><label for="ml">Lado</label><select id="ml" name="lado"><option value="D"${m.lado === 'D' ? ' selected' : ''}>Direito</option><option value="E"${m.lado === 'E' ? ' selected' : ''}>Esquerdo</option></select></div>
+    <div class="field"><label for="mt">Teste</label><select id="mt" name="teste"><option value="">${esc(s.protocolo_nome)}</option>${ps.map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select></div>
+    ${s.measurements.length > 1 ? '<label class="row"><input type="checkbox" name="todas" style="width:auto;min-height:0"> Mudar o teste de todas as medidas</label>' : ''}`,
+    async f => {
+      const p = ps.find(x => x.id === f.teste);
+      if (!p && f.lado === m.lado) return;
+      const destino = await moveMedida(s, mid, f.lado, p, !!(p && f.todas));
+      toast('Medida atualizada.'); await depois(destino);
+    });
+}
 const mediana = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 async function finaliza() {
   try {
@@ -851,6 +901,7 @@ function passo4(v) {
   $('#obs').onchange = async e => { await db.sessions.update(s.id, { observacoes: e.target.value.trim() || null }); toast('Observação salva.'); };
   acoes(v, {
     pdf: () => imprime(s),
+    editm: b => dialogMedida(s, b.dataset.id, async d => { if (d !== s.id) { wiz = null; location.hash = '#/sessao/' + d; } else { wiz.result = await db.sessions.get(d); passo4(v); } }),
     delm: async b => { const n = await excluiMedida(s, b.dataset.id); if (n) { wiz.result = n; passo4(v); } },
     nova: async () => { const p = (await db.patients.list()).find(x => x.id === s.patient_id); wiz = p ? { step: 2, patient: p } : null; location.hash = '#/medir'; rota(); },
   });

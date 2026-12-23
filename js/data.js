@@ -1,5 +1,5 @@
 // Camada de dados. Padrão: Supabase (banco na nuvem, por usuário). Com ?local=1 usa o navegador (só para demonstração e testes).
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261221i';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261223a';
 
 export const LOCAL = new URLSearchParams(location.search).has('local') || !SUPABASE_URL;
 
@@ -67,6 +67,7 @@ function criaSupabase() {
     },
     measurements: {
       insert: async v => ok(await sb.from('measurements').insert(v).select().single()),
+      update: async (id, v) => ok(await sb.from('measurements').update(v).eq('id', id).select().single()),
       remove: async id => ok(await sb.from('measurements').delete().eq('id', id)),
     },
   };
@@ -102,6 +103,7 @@ function criaLocal() {
     },
     measurements: {
       insert: async v => { const d = L(); const r = { id: id(), user_id: 'local', ...v }; d.measurements.push(r); sv(d); return r; },
+      update: async (i, v) => { const d = L(); const r = d.measurements.find(x => x.id === i); Object.assign(r, v); sv(d); return r; },
       remove: async i => { const d = L(); d.measurements = d.measurements.filter(m => m.id !== i); sv(d); },
     },
   };
