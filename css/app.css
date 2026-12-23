@@ -403,7 +403,7 @@ svg.curves .pv2{font-size:9.5px}
   svg.curves .ax{font-size:14px}svg.curves .ax.bv{font-size:11.5px}
 }
 .rp-hist th{letter-spacing:0!important;text-transform:none!important;white-space:nowrap;line-height:1.25}
-.rp-pac dt{white-space:nowrap}.rp-pac dd{max-width:210px}.rp-pac>div:first-child{flex:1;min-width:0}
+.rp-pac dt{white-space:nowrap}.rp-pac dd{max-width:210px}.rp-pac>div:first-child{flex:1;min-width:300px}
 i.sep{font-style:normal}
 @media(max-width:767px){.item .s .nw{display:block}.item .s i.sep{display:none}.figc svg.body{max-height:320px}}
 .report .rp-top>*,.report .rp-kpis>*,.report .rp-graf>*{min-width:0}.rp-pac{flex-wrap:wrap}

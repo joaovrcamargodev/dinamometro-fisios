@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261223a';
-import * as ble from './ble.js?v=20261223a';
-import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261223a';
-import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261223a';
+import { db, auth, LOCAL } from './data.js?v=20261223b';
+import * as ble from './ble.js?v=20261223b';
+import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify } from './analysis.js?v=20261223b';
+import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261223b';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -501,7 +501,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261223a';
+const VERSAO = '20261223b';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -546,7 +546,8 @@ async function imprimePaciente(p, ss) {
   const sel = await escolheDias(ss); if (!sel) return;
   toast('Gerando o PDF...');
   const completas = await Promise.all(sel.map(x => db.sessions.get(x.id)));
-  const paginas = [resumoPacienteHTML(p, sel, completas), ...completas.map(x => relatorioHTML(x, [], true))];
+  // com uma só dinamometria o resumo apenas repetiria a página dela
+  const paginas = [...(completas.length > 1 ? [resumoPacienteHTML(p, sel, completas)] : []), ...completas.map(x => relatorioHTML(x, [], true))];
   const hoje = new Date().toLocaleDateString('pt-BR').replaceAll('/', '-');
   return baixaPDF(`<section class="report" id="relatorio">${paginas.join('')}</section>`, `Relatório ${p.nome} ${hoje}`);
 }
