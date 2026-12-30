@@ -62,3 +62,27 @@ const INF = { quadril_flexao: 'Flexores de quadril', quadril_extensao: 'Extensor
 export const SEGMENTOS = [['Membros superiores', SUP], ['Membros inferiores', INF], ['Outros', { outro: 'Outro (sem imagem)' }]];
 export const REGIOES = Object.assign({}, ...SEGMENTOS.map(s => s[1]));
 export const CLASSE_TXT = { verde: 'Diferença dentro do esperado (até 10%)', amarelo: 'Diferença pede atenção (10 a 20%)', vermelho: 'Assimetria alta (diferença acima de 20%)' };
+
+// Posições oferecidas por grupo: [posição, ângulo da articulação testada]. A primeira é a padrão. Joelho e cotovelo: 0° = estendido; quadril, ombro e tornozelo: 0° = neutro.
+export const POSICOES = {
+  quadriceps: [['Sentado', 90], ['Sentado', 60], ['Sentado', 30]],
+  posterior: [['Prono', 30], ['Sentado', 90], ['Em pé', 30]],
+  abdutores: [['Decúbito lateral', 0], ['Supino', 0], ['Em pé', 30]],
+  adutores: [['Supino, joelhos estendidos', 0], ['Supino, joelhos a 45°', null], ['Decúbito lateral', 0], ['Sentado', 90], ['Em pé', 10]],
+  quadril_flexao: [['Sentado', 90], ['Supino', 0], ['Em pé', 20]],
+  quadril_extensao: [['Prono, joelho estendido', 0], ['Prono, joelho a 90°', 0], ['Supino', null], ['Em pé', 20]],
+  panturrilha: [['Sentado', 90], ['Sentado', 0]],
+  dorsiflexao: [['Sentado', 0], ['Supino', 0]],
+  ombro_flexao: [['Sentado', 90], ['Em pé', 60]],
+  ombro_abducao: [['Sentado', 90]],
+  ombro_re: [['Braço junto ao corpo', null], ['30-30-30', null], ['90/90', null]],
+  ombro_ri: [['Braço junto ao corpo', null], ['30-30-30', null], ['90/90', null]],
+  trapezio: [['Em pé', null]],
+  cotovelo_flexao: [['Sentado', 90]], cotovelo_extensao: [['Sentado', 90]],
+  punho_flexao: [['Antebraço apoiado', null]], punho_extensao: [['Antebraço apoiado', null]],
+  preensao: [['Sentado, cotovelo a 90°', null]],
+};
+const ARTICULACAO = { quadriceps: 'joelho', posterior: 'joelho', panturrilha: 'joelho', abdutores: 'quadril', adutores: 'quadril', quadril_flexao: 'quadril', quadril_extensao: 'quadril', dorsiflexao: 'tornozelo', ombro_flexao: 'ombro', ombro_abducao: 'ombro', cotovelo_flexao: 'cotovelo', cotovelo_extensao: 'cotovelo' };
+export const rotPos = s => !s.posicao ? 'Posição não informada' : s.posicao + (s.angulo == null ? '' : `, ${ARTICULACAO[s.regiao] ? ARTICULACAO[s.regiao] + ' a ' : ''}${s.angulo}°`);
+// Só se compara teste com o mesmo grupo, posição e ângulo
+export const chaveTeste = s => JSON.stringify([s.regiao, s.posicao || null, s.posicao ? s.angulo ?? null : null]);

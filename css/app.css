@@ -411,3 +411,15 @@ i.sep{font-style:normal}
 .res>.card+.card{margin-top:0}
 @media(min-width:900px){.res>.figc{contain:size;display:flex;flex-direction:column;min-height:300px}.res>.figc svg.body{flex:1 1 0;min-height:0;max-height:none;width:100%;height:auto}.res>.figc .legend{flex:none;font-size:.76rem}}
 .rp-dom{margin:3px 0 0;font-size:.78rem;color:var(--apoio);line-height:1.35}
+
+/* posição e ângulo do teste */
+.ops{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.ops label{position:relative;cursor:pointer}
+.ops input{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.ops span{display:block;padding:11px 16px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--tx);font:600 .92rem/1.2 inherit;font-family:inherit}
+.ops input:checked+span{background:var(--azul);border-color:var(--azul);color:#fff}
+.ops input:focus-visible+span{outline:3px solid var(--azul);outline-offset:2px}
+.ops:not(:has([value=x]:checked))+.opx{display:none}
+button.chip{border:0;cursor:pointer;font-family:inherit;white-space:normal;text-align:left}button.chip svg{width:14px;height:14px;flex:none}
+.rp-pos{display:block;font-size:.76rem;font-weight:500;color:var(--mut);letter-spacing:0;text-transform:none}
+#evoSel{flex:0 1 auto;max-width:100%}@media(max-width:700px){.row:has(>#evoSel){flex-wrap:wrap}.row>#evoSel{flex:1 0 100%;width:100%}}

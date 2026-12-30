@@ -1,5 +1,5 @@
 // Camada de dados. Padrão: Supabase (banco na nuvem, por usuário). Com ?local=1 usa o navegador (só para demonstração e testes).
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261223d';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261230a';
 
 export const LOCAL = new URLSearchParams(location.search).has('local') || !SUPABASE_URL;
 
@@ -20,24 +20,24 @@ const traduz = m => {
 };
 
 const PADRAO = [
-  ['Quadríceps (extensão de joelho)', 'quadriceps', 'Sentado, joelho a 90°. Célula na parte da frente da perna, logo acima do tornozelo.'],
-  ['Posterior de coxa (flexão de joelho)', 'posterior', 'Joelho flexionado (geralmente 90°). Célula atrás da perna, logo acima do tornozelo.'],
+  ['Quadríceps (extensão de joelho)', 'quadriceps', 'Célula na parte da frente da perna, logo acima do tornozelo. Cinta a 90° com a perna.'],
+  ['Posterior de coxa (flexão de joelho)', 'posterior', 'Célula atrás da perna, logo acima do tornozelo. Cinta a 90° com a perna.'],
   ['Panturrilha (flexão plantar)', 'panturrilha', 'Tornozelo neutro. Célula sob o antepé.'],
-  ['Adutores de quadril', 'adutores', 'Célula na face interna do joelho ou do tornozelo.'],
-  ['Abdutores de quadril', 'abdutores', 'Célula na face lateral do joelho ou do tornozelo.'],
-  ['Flexão de ombro', 'ombro_flexao', 'Sentado, ombro a 90° de flexão, cotovelo estendido. Célula logo acima do punho.'],
-  ['Abdução de ombro', 'ombro_abducao', 'Sentado, ombro a 90° no plano da escápula, cotovelo estendido. Célula logo acima do punho.'],
-  ['Rotação externa de ombro', 'ombro_re', 'Braço junto ao tronco, cotovelo a 90°. Célula no punho, forçando para fora.'],
-  ['Rotação interna de ombro', 'ombro_ri', 'Braço junto ao tronco, cotovelo a 90°. Célula no punho, forçando para dentro.'],
+  ['Adutores de quadril', 'adutores', 'Célula na face interna do joelho ou do tornozelo. Repetir o mesmo ponto no reteste.'],
+  ['Abdutores de quadril', 'abdutores', 'Célula na face lateral do joelho ou do tornozelo. Repetir o mesmo ponto no reteste.'],
+  ['Flexão de ombro', 'ombro_flexao', 'Cotovelo estendido. Célula logo acima do punho.'],
+  ['Abdução de ombro', 'ombro_abducao', 'Plano da escápula, cotovelo estendido. Célula logo acima do punho.'],
+  ['Rotação externa de ombro', 'ombro_re', 'Cotovelo a 90°. Célula no punho, forçando para fora.'],
+  ['Rotação interna de ombro', 'ombro_ri', 'Cotovelo a 90°. Célula no punho, forçando para dentro.'],
   ['Elevação de ombro (trapézio superior)', 'trapezio', 'Em pé, braço ao lado do corpo, alça na mão presa embaixo. Elevar o ombro sem dobrar o cotovelo.'],
-  ['Flexão de cotovelo', 'cotovelo_flexao', 'Sentado, cotovelo a 90°, palma para cima. Célula no punho.'],
-  ['Extensão de cotovelo', 'cotovelo_extensao', 'Sentado, braço junto ao tronco, cotovelo a 90°. Célula no punho.'],
+  ['Flexão de cotovelo', 'cotovelo_flexao', 'Palma para cima. Célula no punho.'],
+  ['Extensão de cotovelo', 'cotovelo_extensao', 'Braço junto ao tronco. Célula no punho.'],
   ['Flexão de punho', 'punho_flexao', 'Antebraço apoiado, palma para cima. Alça na palma da mão.'],
   ['Extensão de punho', 'punho_extensao', 'Antebraço apoiado, palma para baixo. Alça no dorso da mão.'],
   ['Preensão manual', 'preensao', 'Sentado, cotovelo a 90°. Apertar o pegador ligado à célula.'],
-  ['Flexão de quadril', 'quadril_flexao', 'Sentado, quadril a 90°. Célula na coxa, acima do joelho.'],
-  ['Extensão de quadril', 'quadril_extensao', 'Em prono. Célula atrás da coxa, acima do joelho. Repetir a mesma posição do joelho no reteste.'],
-  ['Dorsiflexão', 'dorsiflexao', 'Sentado ou em supino, tornozelo neutro. Célula no dorso do pé.'],
+  ['Flexão de quadril', 'quadril_flexao', 'Célula na coxa, acima do joelho.'],
+  ['Extensão de quadril', 'quadril_extensao', 'Célula atrás da coxa, acima do joelho.'],
+  ['Dorsiflexão', 'dorsiflexao', 'Tornozelo neutro. Célula no dorso do pé.'],
 ].map(([nome, regiao, descricao], i) => ({ id: 'padrao-' + i, user_id: null, nome, regiao, descricao, medidas_por_lado: 2, duracao_s: 5, descanso_s: 60, created_at: '2026-01-01' }));
 
 function criaSupabase() {
@@ -59,7 +59,7 @@ function criaSupabase() {
     patients: tabela('patients', ['nome', true]),
     protocols: tabela('protocols', ['created_at', true]),
     sessions: {
-      list: async () => ok(await sb.from('sessions').select('id,patient_id,protocolo_nome,regiao,realizado_em,resumo,patients(nome)').order('realizado_em', { ascending: false })),
+      list: async () => ok(await sb.from('sessions').select('id,patient_id,protocolo_nome,regiao,posicao,angulo,realizado_em,resumo,patients(nome)').order('realizado_em', { ascending: false })),
       get: async id => ok(await sb.from('sessions').select('*, patients(nome,idade,peso_kg,sexo,mao_dominante,perna_dominante,queixa), measurements(*)').eq('id', id).single()),
       create: async v => ok(await sb.from('sessions').insert(v).select().single()),
       update: async (id, v) => ok(await sb.from('sessions').update(v).eq('id', id).select().single()),
