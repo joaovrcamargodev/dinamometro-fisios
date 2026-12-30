@@ -1,4 +1,4 @@
-import { ANT, POST } from './bodydata.js?v=20261230c';
+import { ANT, POST } from './bodydata.js?v=20261230d';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
@@ -152,9 +152,10 @@ export function curvesSVG(meds, opt = {}) {
 const CLARO = '#8fd6a8', TXT = { verde: '#1b6a3d', amarelo: '#6e5100', vermelho: '#9a2222' };
 // Média do próprio paciente: melhor medida dos dois lados em todas as datas mostradas
 const mediaPaciente = rows => rows.reduce((s, r) => s + r.D + r.E, 0) / (2 * rows.length);
-export function histSVG(rows, W = 420, H = 260) {
-  const ml = 34, mb = 40, mt = 36, n = rows.length, mr = n > 1 ? 44 : 6;
-  const [fs, fmax] = escala(Math.max(1, ...rows.flatMap(r => [r.D, r.E])) * 1.08);
+// metaPct: % do lado mais forte na data mais recente (vazio = sem linha de meta)
+export function histSVG(rows, W = 420, H = 260, metaPct = null) {
+  const ml = 34, mb = 40, mt = 36, n = rows.length, mr = n > 1 || metaPct ? 72 : 6, ult = rows[n - 1], meta = metaPct ? Math.max(ult.D, ult.E) * metaPct / 100 : null;
+  const [fs, fmax] = escala(Math.max(1, meta || 0, ...rows.flatMap(r => [r.D, r.E])) * 1.08);
   const Y = v => H - mb - v / fmax * (H - mb - mt), slot = (W - ml - mr) / n, bw = Math.min(W > 420 ? 38 : 26, slot / 2 - 3);
   const med = n > 1 ? mediaPaciente(rows) : null;   // com uma data só, seria apenas a média entre os lados
   let g = '', rot = '';
@@ -167,8 +168,10 @@ export function histSVG(rows, W = 420, H = 260) {
       + `<text x="${cx}" y="${H - (r.hora ? 15 : 6)}" text-anchor="middle" class="ax">${new Date(r.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</text>`
       + (r.hora ? `<text x="${cx}" y="${H - 3}" text-anchor="middle" class="ax">${new Date(r.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</text>` : '');
   });
-  if (med != null) g += `<line x1="${ml}" x2="${W - mr}" y1="${Y(med)}" y2="${Y(med)}" stroke="#0b1f4f" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round" style="pointer-events:none"/><text x="${W - mr + 5}" y="${Y(med) - 2}" class="ax">média</text><text x="${W - mr + 5}" y="${Y(med) + 11}" class="ax bv">${f1(med)}</text>`;
-  return `<svg class="curves" viewBox="0 0 ${W} ${H}" role="img" aria-label="Histórico de força por data${med != null ? `. Média do paciente: ${f1(med)} kgf` : ''}">${g}${rot}</svg>
+  const refs = [med != null && { n: 'média', v: med, cor: '#0b1f4f', tr: '2 5' }, meta != null && { n: 'meta', v: meta, cor: '#004bd8', tr: '9 5' }].filter(Boolean).sort((a, b) => b.v - a.v);
+  const perto = refs.length > 1 ? Math.max(0, 14 - (Y(refs[1].v) - Y(refs[0].v))) / 2 : 0;   // afasta os rótulos quando as linhas quase coincidem
+  refs.forEach((r, i) => { g += `<line x1="${ml}" x2="${W - mr}" y1="${Y(r.v)}" y2="${Y(r.v)}" stroke="${r.cor}" stroke-width="1.6" stroke-dasharray="${r.tr}" stroke-linecap="round" style="pointer-events:none"/><text x="${W - mr + 5}" y="${Y(r.v) + 4 + (i ? perto : -perto)}" class="ax bv" style="fill:${r.cor}">${r.n} ${f1(r.v)}</text>`; });
+  return `<svg class="curves" viewBox="0 0 ${W} ${H}" role="img" aria-label="Histórico de força por data${med != null ? `. Média do paciente: ${f1(med)} kgf` : ''}${meta != null ? `. Meta: ${f1(meta)} kgf` : ''}">${g}${rot}</svg>
     <div class="legend"><span><i style="background:${COR.verde}"></i>Lado mais forte</span><span><i style="background:${CLARO}"></i>Mais fraco, até 10%</span><span><i style="background:${COR.amarelo}"></i>10 a 20%</span><span><i style="background:${COR.vermelho}"></i>Acima de 20%</span></div>
-    <p class="muted small" style="margin:6px 0 0">No topo, a assimetria. Barras: melhor medida de cada lado, em kgf.${med != null ? ' Linha pontilhada: média do próprio paciente nas datas do gráfico (direito e esquerdo juntos).' : ''}<span class="sotela"> Toque numa data para abrir.</span></p>`;
+    <p class="muted small" style="margin:6px 0 0">No topo, a assimetria. Barras: melhor medida de cada lado, em kgf.${med != null ? ' Linha pontilhada: média do próprio paciente nas datas do gráfico (direito e esquerdo juntos).' : ''}${meta != null ? ` Linha tracejada azul: meta de ${metaPct}% do lado mais forte na data mais recente do gráfico.` : ''}<span class="sotela"> Toque numa data para abrir.</span></p>`;
 }

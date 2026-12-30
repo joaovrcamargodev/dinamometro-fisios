@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261230c';
-import * as ble from './ble.js?v=20261230c';
-import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify, POSICOES, rotPos, chaveTeste } from './analysis.js?v=20261230c';
-import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261230c';
+import { db, auth, LOCAL } from './data.js?v=20261230d';
+import * as ble from './ble.js?v=20261230d';
+import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify, POSICOES, rotPos, chaveTeste } from './analysis.js?v=20261230d';
+import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261230d';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -239,15 +239,18 @@ function dialogPaciente(p, depois) {
     <div class="field"><label for="pp">Peso (kg)</label><input id="pp" name="peso" type="number" inputmode="decimal" step="0.1" min="1" max="400" value="${esc(p?.peso_kg ?? '')}"></div></div>
     <div class="f2">${[['mao_dominante', 'Mão dominante'], ['perna_dominante', 'Perna dominante']].map(([k, t]) => `<div class="field"><label for="${k}">${t}</label><select id="${k}" name="${k}"><option value="">Não informado</option>${Object.entries(LADO_DOM).map(([v, n]) => `<option value="${v}" ${p?.[k] === v ? 'selected' : ''}>${n[0].toUpperCase() + n.slice(1)}</option>`).join('')}</select></div>`).join('')}</div>
     <div class="field"><label for="pq">Lesão ou queixa principal</label><textarea id="pq" name="queixa" maxlength="2000" placeholder="Ex.: pós-operatório de LCA no joelho direito, 4 meses">${esc(p?.queixa || '')}</textarea></div>
+    <div class="field"><label for="pm">Meta de força (% do lado mais forte)</label><input id="pm" name="meta" type="number" inputmode="numeric" min="50" max="150" value="${p ? esc(p.meta_pct ?? '') : 90}"><span class="muted small">Aparece como linha no gráfico de evolução. Deixe vazio para não mostrar.</span></div>
     <div class="field"><label for="po">Observações</label><textarea id="po" name="obs">${esc(p?.observacoes || '')}</textarea></div>`,
   async d => {
     const nome = d.nome.trim(); if (nome.length < 3) throw new Error('Informe o nome completo.');
     const idade = d.idade === '' ? null : parseInt(d.idade, 10), peso = d.peso === '' ? null : parseFloat(String(d.peso).replace(',', '.'));
     if (idade != null && !(idade >= 0 && idade <= 120)) throw new Error('Idade inválida.');
     if (peso != null && !(peso > 0 && peso < 400)) throw new Error('Peso inválido.');
+    const meta = d.meta === '' ? null : Number(d.meta);
+    if (meta != null && !(Number.isInteger(meta) && meta >= 50 && meta <= 150)) throw new Error('Meta: número inteiro de 50 a 150%.');
     if (!SEXO[d.sexo]) throw new Error('Informe o sexo: masculino ou feminino.');
     const dom = x => LADO_DOM[x] ? x : null;
-    const v = { nome, sexo: d.sexo, idade, peso_kg: peso, mao_dominante: dom(d.mao_dominante), perna_dominante: dom(d.perna_dominante), queixa: d.queixa.trim().slice(0, 2000) || null, observacoes: d.obs.trim() || null };
+    const v = { nome, sexo: d.sexo, idade, peso_kg: peso, mao_dominante: dom(d.mao_dominante), perna_dominante: dom(d.perna_dominante), queixa: d.queixa.trim().slice(0, 2000) || null, observacoes: d.obs.trim() || null, meta_pct: meta };
     const r = p ? await db.patients.update(p.id, v) : await db.patients.create(v);
     toast('Paciente salvo.'); await depois?.(r);
   });
@@ -271,7 +274,7 @@ async function perfil(v, id) {
     <div class="card"><h2 style="margin-bottom:12px">Histórico de dinamometrias</h2><div class="list">${histDias || '<div class="empty">Nenhuma dinamometria deste paciente ainda.</div>'}</div></div>`;
   const grupos = ss.filter(x => x.resumo?.status === 'finalizada').filter((x, i, l) => l.findIndex(y => chaveTeste(y) === chaveTeste(x)) === i);
   if (grupos.length) {
-    const evo = g => histRows(g).then(rows => { rows = rows.slice(-MAX_EVO); if ($('#evoG')) $('#evoG').innerHTML = rows.length ? histSVG(rows, larg($('#evoG'))) : '<div class="empty">Sem dinamometria finalizada dos dois lados neste teste.</div>'; });
+    const evo = g => histRows(g).then(rows => { rows = rows.slice(-MAX_EVO); if ($('#evoG')) $('#evoG').innerHTML = rows.length ? histSVG(rows, larg($('#evoG')), undefined, p.meta_pct) : '<div class="empty">Sem dinamometria finalizada dos dois lados neste teste.</div>'; });
     $('#evo').innerHTML = `<div class="card" style="margin-bottom:14px"><div class="row between" style="margin-bottom:8px;gap:10px"><h2>Evolução</h2><select id="evoSel" aria-label="Grupo muscular, posição e ângulo">${grupos.map((g, i) => `<option value="${i}">${esc(REGIOES[g.regiao] || g.regiao)} · ${esc(rotPos(g))}</option>`).join('')}</select></div><div id="evoG"></div></div>`;
     $('#evoSel').onchange = e => evo(grupos[e.target.value]); evo(grupos[0]);
   }
@@ -422,7 +425,7 @@ function ligaResultado(s) {
     $('#cvD').onchange = $('#cvE').onchange = mostra; mostra();
   }
   histRows(s).then(rows => {
-    rows = rows.slice(-MAX_EVO); const box = $('#hist'); if (box && rows.length) box.innerHTML = `<div class="card"><h3 style="margin-bottom:2px">Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h3><p class="muted small" style="margin:0 0 8px">${esc(rotPos(s))}</p>${rows.length < 2 ? '<p class="muted small" style="margin:0 0 8px">Repita o teste em outra data para ver a evolução.</p>' : ''}${histSVG(rows, larg(box))}${(() => { const m = mediana(rows.flatMap(r => [r.D, r.E])), x = rows.find(r => rows.length >= 3 && Math.max(r.D, r.E) > 3 * m); return x ? `<p class="muted small" style="margin:8px 0 0">Valor muito acima dos demais em ${new Date(x.t).toLocaleDateString('pt-BR')}. Confira a medida no histórico.</p>` : ''; })()}</div>`;
+    rows = rows.slice(-MAX_EVO); const box = $('#hist'); if (box && rows.length) box.innerHTML = `<div class="card"><h3 style="margin-bottom:2px">Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h3><p class="muted small" style="margin:0 0 8px">${esc(rotPos(s))}</p>${rows.length < 2 ? '<p class="muted small" style="margin:0 0 8px">Repita o teste em outra data para ver a evolução.</p>' : ''}${histSVG(rows, larg(box), undefined, s.patients?.meta_pct)}${(() => { const m = mediana(rows.flatMap(r => [r.D, r.E])), x = rows.find(r => rows.length >= 3 && Math.max(r.D, r.E) > 3 * m); return x ? `<p class="muted small" style="margin:8px 0 0">Valor muito acima dos demais em ${new Date(x.t).toLocaleDateString('pt-BR')}. Confira a medida no histórico.</p>` : ''; })()}</div>`;
   }).catch(() => {});
 }
 
@@ -521,13 +524,13 @@ function relatorioHTML(s, rows, inner = false) {
   <table class="rp-tab"><thead><tr><th>Lado</th>${Array.from({ length: n }, (_, i) => `<th>Medida ${i + 1}</th>`).join('')}<th>Melhor</th><th>Média</th><th>kgf/kg</th><th>Diferença de força</th></tr></thead><tbody>${linha('D')}${linha('E')}</tbody></table>
   <p class="rp-nota">Diferença: quanto o lado mais fraco tem a menos que o mais forte. Até 10% esperado, 10 a 20% atenção, acima de 20% alta. 1 kgf = ${fmt(G, 2)} N.</p>
   <div class="rp-graf">${curvas ? `<div class="rp-sec"><h2>Curvas de força</h2>${curvas}<p class="rp-nota">Melhor medida de cada lado. Pontos a cada 0,5 s, em kgf.</p></div>` : ''}
-  ${rows.length ? `<div class="rp-sec"><h2>Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h2>${histSVG(rows, 520, 225)}</div>` : ''}</div>
+  ${rows.length ? `<div class="rp-sec"><h2>Evolução: ${esc(REGIOES[s.regiao] || 'teste')}</h2>${histSVG(rows, 520, 225, s.patients?.meta_pct)}</div>` : ''}</div>
   ${rows.length > 1 ? `<table class="rp-tab rp-hist"><tbody><tr><th>Data</th>${rows.map(d => `<th>${new Date(d.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}${d.hora ? '<br>' + new Date(d.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</th>`).join('')}</tr><tr><th>Direito (kgf)</th>${rows.map(d => `<td>${fmt(d.D)}</td>`).join('')}</tr><tr><th>Esquerdo (kgf)</th>${rows.map(d => `<td>${fmt(d.E)}</td>`).join('')}</tr><tr><th>Assimetria</th>${rows.map(d => `<td><span class="chip ${d.classe}">${fmt(d.ass)}%</span></td>`).join('')}</tr></tbody></table>` : ''}
   <footer class="rp-foot">Gerado em ${dt(new Date())} pelo Dinamômetro FisiOS. Força isométrica por célula de carga; interprete junto à avaliação clínica.</footer>`;
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261230c';
+const VERSAO = '20261230d';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -558,7 +561,7 @@ function resumoPacienteHTML(p, sel, completas) {
     const rows = todos.slice(-MAX_RESUMO); rows.forEach(r => { r.hora = rows.filter(o => dia(o.t) === dia(r.t)).length > 1; });
     const u = rows[rows.length - 1];
     const tab = rows.length ? `<table class="rp-tab rp-hist"><tbody><tr><th>Data</th>${rows.map(d => `<th>${new Date(d.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}${d.hora ? '<br>' + new Date(d.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</th>`).join('')}</tr><tr><th>Direito (kgf)</th>${rows.map(d => `<td>${fmt(d.D)}</td>`).join('')}</tr><tr><th>Esquerdo (kgf)</th>${rows.map(d => `<td>${fmt(d.E)}</td>`).join('')}</tr><tr><th>Assimetria</th>${rows.map(d => `<td><span class="chip ${d.classe}">${fmt(d.ass)}%</span></td>`).join('')}</tr></tbody></table>` : '<p class="rp-nota">Sem medidas dos dois lados neste teste.</p>';
-    return `<div class="rp-card"><div class="row between"><h2>${esc(REGIOES[s0.regiao] || s0.regiao)} <small class="rp-pos">${esc(rotPos(s0))}</small></h2>${u ? `<span class="chip ${u.classe}">Última: ${fmt(u.ass)}%${u.fraco && u.classe !== 'verde' ? ' · ' + (u.fraco === 'D' ? 'direito' : 'esquerdo') + ' mais fraco' : ''}</span>` : ''}</div>${rows.length > 1 ? (i === ultGraf ? histSVG(rows, 760) : histSVG(rows, 760).replace(/<div class="legend">[\s\S]*$/, '')) : ''}${tab}${todos.length > rows.length ? `<p class="rp-nota">Mostrando as ${MAX_RESUMO} medidas mais recentes deste teste.</p>` : ''}</div>`;
+    return `<div class="rp-card"><div class="row between"><h2>${esc(REGIOES[s0.regiao] || s0.regiao)} <small class="rp-pos">${esc(rotPos(s0))}</small></h2>${u ? `<span class="chip ${u.classe}">Última: ${fmt(u.ass)}%${u.fraco && u.classe !== 'verde' ? ' · ' + (u.fraco === 'D' ? 'direito' : 'esquerdo') + ' mais fraco' : ''}</span>` : ''}</div>${rows.length > 1 ? (i === ultGraf ? histSVG(rows, 760, undefined, p.meta_pct) : histSVG(rows, 760, undefined, p.meta_pct).replace(/<div class="legend">[\s\S]*$/, '')) : ''}${tab}${todos.length > rows.length ? `<p class="rp-nota">Mostrando as ${MAX_RESUMO} medidas mais recentes deste teste.</p>` : ''}</div>`;
   }).join('');
   const peso = ult.peso_kg ? +ult.peso_kg : null;
   return `<div class="rp-page">
