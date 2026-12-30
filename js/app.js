@@ -1,7 +1,7 @@
-import { db, auth, LOCAL } from './data.js?v=20261230b';
-import * as ble from './ble.js?v=20261230b';
-import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify, POSICOES, rotPos, chaveTeste } from './analysis.js?v=20261230b';
-import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261230b';
+import { db, auth, LOCAL } from './data.js?v=20261230c';
+import * as ble from './ble.js?v=20261230c';
+import { analyze, curve, summarize, REGIOES, SEGMENTOS, CLASSE_TXT, G, classify, POSICOES, rotPos, chaveTeste } from './analysis.js?v=20261230c';
+import { bodySVG, miniSVG, legendHTML, curvesSVG, ligaCurvas, histSVG } from './body.js?v=20261230c';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -527,7 +527,7 @@ function relatorioHTML(s, rows, inner = false) {
   return inner ? `<div class="rp-page">${corpo}</div>` : `<section class="report" id="relatorio">${corpo}</section>`;
 }
 
-const VERSAO = '20261230b';
+const VERSAO = '20261230c';
 const carrega = src => new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = err; document.head.appendChild(sc); });
 // html2canvas não aplica o CSS externo aos SVGs: copia os estilos calculados para dentro de cada elemento
 function inlineSvg(raiz) {
@@ -922,20 +922,27 @@ async function moveMedida(s, mid, lado, p, todas, pos) {
   return destino;
 }
 async function dialogMedida(s, mid, depois) {
-  const m = s.measurements.find(x => x.id === mid);
-  const ps = (await db.protocols.list()).filter(p => p.id !== s.protocol_id).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  formDialog('Mudar medida', `<p class="muted small">${fmt(m.pico_kgf)} kgf</p>
+  const m = s.measurements.find(x => x.id === mid), varias = s.measurements.length > 1;
+  const ps = (await db.protocols.list()).filter(p => p.id !== s.protocol_id && p.nome !== s.protocolo_nome).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const d = formDialog('Mudar medida', `<p class="muted small">${fmt(m.pico_kgf)} kgf</p>
     <div class="field"><label for="ml">Lado</label><select id="ml" name="lado"><option value="D"${m.lado === 'D' ? ' selected' : ''}>Direito</option><option value="E"${m.lado === 'E' ? ' selected' : ''}>Esquerdo</option></select></div>
     <div class="field"><label for="mt">Teste</label><select id="mt" name="teste"><option value="">${esc(s.protocolo_nome)}</option>${ps.map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select></div>
-    ${s.measurements.length > 1 ? '<label class="row"><input type="checkbox" name="todas" style="width:auto;min-height:0"> Mudar o teste de todas as medidas</label>' : ''}`,
+    <div class="field"><label>Posição e ângulo</label><div id="posBox"></div></div>
+    ${varias ? '<label class="row"><input type="checkbox" name="todas" checked style="width:auto;min-height:0"> <span style="flex:1">Aplicar teste e posição a todas as medidas desta dinamometria</span></label>' : ''}`,
     async f => {
-      const p = ps.find(x => x.id === f.teste);
-      if (!p && f.lado === m.lado) return;
-      const pos = p && await pedePos(p.regiao, posPadrao(p), 'Continuar');
-      if (p && !pos) throw new Error('Escolha a posição para mudar o teste.');
-      const destino = await moveMedida(s, mid, f.lado, p, !!(p && f.todas), pos);
+      const p = ps.find(x => x.id === f.teste), todas = !varias || !!f.todas;
+      const pos = !p && f.pos == null ? null : lePos((p || s).regiao, f);   // sem escolha e sem trocar o teste: a posição fica como está
+      const mudouPos = !p && pos && chaveTeste({ regiao: s.regiao, ...pos }) !== chaveTeste(s);
+      if (!p && !mudouPos && f.lado === m.lado) return;
+      // só a posição, em todas: atualiza no lugar, sem juntar com outra dinamometria do mesmo dia
+      if (mudouPos && todas) await db.sessions.update(s.id, pos);
+      const alvo = p || (mudouPos && !todas ? { id: s.protocol_id, nome: s.protocolo_nome, regiao: s.regiao, duracao_s: 5 } : null);
+      const destino = await moveMedida(s, mid, f.lado, alvo, !!(p && todas), pos);
       toast('Medida atualizada.'); await depois(destino);
     });
+  const mt = d.querySelector('#mt'), pinta = () => { const p = ps.find(x => x.id === mt.value); d.querySelector('#posBox').innerHTML = camposPos((p || s).regiao, p ? posPadrao(p) : s); };
+  // trocar o teste costuma ser corrigir uma medida só; a posição vale para os dois lados
+  mt.onchange = () => { pinta(); const c = d.querySelector('[name=todas]'); if (c) c.checked = !mt.value; }; pinta();
 }
 const mediana = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 async function finaliza() {
