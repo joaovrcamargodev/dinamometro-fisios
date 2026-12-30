@@ -1,4 +1,4 @@
-import { ANT, POST } from './bodydata.js?v=20261230a';
+import { ANT, POST } from './bodydata.js?v=20261230b';
 // Figura de frente e de costas. A região avaliada é pintada por lado; o resto fica em azul claro.
 const COR = { verde: '#2e9e5b', amarelo: '#e0a100', vermelho: '#d64545' };
 
@@ -150,21 +150,25 @@ export function curvesSVG(meds, opt = {}) {
 
 // Histórico: barras D e E por data. rows = [{t, D, E, ass, fraco, classe}] do mais antigo ao mais novo
 const CLARO = '#8fd6a8', TXT = { verde: '#1b6a3d', amarelo: '#6e5100', vermelho: '#9a2222' };
+// Média do próprio paciente: melhor medida dos dois lados em todas as datas mostradas
+const mediaPaciente = rows => rows.reduce((s, r) => s + r.D + r.E, 0) / (2 * rows.length);
 export function histSVG(rows, W = 420, H = 260) {
-  const ml = 34, mb = 40, mt = 36, mr = 6, n = rows.length;
+  const ml = 34, mb = 40, mt = 36, n = rows.length, mr = n > 1 ? 44 : 6;
   const [fs, fmax] = escala(Math.max(1, ...rows.flatMap(r => [r.D, r.E])) * 1.08);
   const Y = v => H - mb - v / fmax * (H - mb - mt), slot = (W - ml - mr) / n, bw = Math.min(W > 420 ? 38 : 26, slot / 2 - 3);
-  let g = '';
+  const med = n > 1 ? mediaPaciente(rows) : null;   // com uma data só, seria apenas a média entre os lados
+  let g = '', rot = '';
   for (let v = 0; v <= fmax + 1e-9; v += fs) { const y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="gl"/><text x="${ml - 6}" y="${y + 4}" text-anchor="end" class="ax">${eixo(v, fs)}</text>`; }
   rows.forEach((r, i) => {
     const cx = ml + slot * (i + .5), cor = l => r.fraco === l ? (r.classe === 'verde' ? CLARO : COR[r.classe]) : COR.verde;
     for (const [l, x, v] of [['D', cx - bw - 1, r.D], ['E', cx + 1, r.E]])
-      g += `<rect x="${x}" y="${Y(v)}" width="${bw}" height="${H - mb - Y(v)}" rx="3" fill="${cor(l)}"/><text x="${x + bw / 2}" y="${Y(v) - 4}" text-anchor="middle" class="ax bv">${f1(v)}</text><text x="${x + bw / 2}" y="${H - mb + 12}" text-anchor="middle" class="ax">${l}</text>`;
+      g += `<rect x="${x}" y="${Y(v)}" width="${bw}" height="${H - mb - Y(v)}" rx="3" fill="${cor(l)}"/><text x="${x + bw / 2}" y="${H - mb + 12}" text-anchor="middle" class="ax">${l}</text>`, rot += `<text x="${x + bw / 2}" y="${Y(v) - 4}" text-anchor="middle" class="ax bv" style="paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;pointer-events:none">${f1(v)}</text>`;
     g += `<rect x="${cx - slot / 2}" y="0" width="${slot}" height="${H}" fill="transparent" data-sid="${r.id}" style="cursor:pointer"/><text x="${cx}" y="14" text-anchor="middle" class="ax" style="fill:${TXT[r.classe]};font-weight:700;font-size:13px">${f1(r.ass)}%</text>`
       + `<text x="${cx}" y="${H - (r.hora ? 15 : 6)}" text-anchor="middle" class="ax">${new Date(r.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</text>`
       + (r.hora ? `<text x="${cx}" y="${H - 3}" text-anchor="middle" class="ax">${new Date(r.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</text>` : '');
   });
-  return `<svg class="curves" viewBox="0 0 ${W} ${H}" role="img" aria-label="Histórico de força por data">${g}</svg>
+  if (med != null) g += `<line x1="${ml}" x2="${W - mr}" y1="${Y(med)}" y2="${Y(med)}" stroke="#0b1f4f" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round" style="pointer-events:none"/><text x="${W - mr + 5}" y="${Y(med) - 2}" class="ax">média</text><text x="${W - mr + 5}" y="${Y(med) + 11}" class="ax bv">${f1(med)}</text>`;
+  return `<svg class="curves" viewBox="0 0 ${W} ${H}" role="img" aria-label="Histórico de força por data${med != null ? `. Média do paciente: ${f1(med)} kgf` : ''}">${g}${rot}</svg>
     <div class="legend"><span><i style="background:${COR.verde}"></i>Lado mais forte</span><span><i style="background:${CLARO}"></i>Mais fraco, até 10%</span><span><i style="background:${COR.amarelo}"></i>10 a 20%</span><span><i style="background:${COR.vermelho}"></i>Acima de 20%</span></div>
-    <p class="muted small" style="margin:6px 0 0">No topo, a assimetria. Barras: melhor medida de cada lado, em kgf.<span class="sotela"> Toque numa data para abrir.</span></p>`;
+    <p class="muted small" style="margin:6px 0 0">No topo, a assimetria. Barras: melhor medida de cada lado, em kgf.${med != null ? ' Linha pontilhada: média do próprio paciente nas datas do gráfico (direito e esquerdo juntos).' : ''}<span class="sotela"> Toque numa data para abrir.</span></p>`;
 }
